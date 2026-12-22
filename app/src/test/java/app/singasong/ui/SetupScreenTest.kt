@@ -21,9 +21,9 @@ class SetupScreenTest {
     private var asked = 0
     private var linked: Pair<Product, String>? = null
 
-    private fun show(allowed: Boolean = true, devices: List<PairedDevice> = emptyList()) = compose.setContent {
+    private fun show(allowed: Boolean = true, devices: List<PairedDevice> = emptyList(), bluetooth: Bluetooth? = null) = compose.setContent {
         SetupScreen(
-            bluetoothAllowed = allowed,
+            bluetooth = bluetooth ?: if (allowed) Bluetooth.READY else Bluetooth.NOT_ALLOWED,
             devices = devices,
             onAllowBluetooth = { asked++ },
             onOpenBluetoothSettings = {},
@@ -48,6 +48,17 @@ class SetupScreenTest {
         show(allowed = false)
         compose.onNodeWithText("Allow Bluetooth").performScrollTo().performClick()
         assertEquals(1, asked)
+    }
+
+    @Test fun permanentRefusalPointsToAppSettings() {
+        show(bluetooth = Bluetooth.REFUSED)
+        compose.onNodeWithText("Open app settings").performScrollTo().performClick()
+        assertEquals(1, asked)
+    }
+
+    @Test fun bluetoothOffSaysToTurnItOn() {
+        show(bluetooth = Bluetooth.OFF)
+        compose.onNodeWithText("Turn on Bluetooth to see your speaker.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun noPairedDevicesExplains() {

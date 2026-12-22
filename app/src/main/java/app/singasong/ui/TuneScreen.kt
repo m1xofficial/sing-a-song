@@ -48,11 +48,13 @@ fun TuneScreen(
     onAdd: (String) -> Unit,
     onDelete: (String) -> Unit,
     onChangeSpeaker: () -> Unit,
+    onRemoveSpeaker: () -> Unit,
 ) {
     val profile = speaker.activeProfile
     val tuning = profile.tuning
     val tone = tuning.tone
     var naming by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize()) {
@@ -97,6 +99,7 @@ fun TuneScreen(
                     TextButton({ deleting = true }) { Text(stringResource(R.string.delete_profile)) }
                 }
                 TextButton(onChangeSpeaker) { Text(stringResource(R.string.change_speaker)) }
+                TextButton({ removing = true }) { Text(stringResource(R.string.remove_speaker)) }
             }
         }
     }
@@ -107,25 +110,49 @@ fun TuneScreen(
         }
     }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.delete_title, profile.name)) },
-            text = { Text(stringResource(R.string.delete_body)) },
-            confirmButton = {
-                TextButton({
-                    deleting = false
-                    onDelete(profile.id)
-                }) { Text(stringResource(R.string.delete_named, profile.name)) }
-            },
-            dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.keep)) } },
-        )
+        ConfirmDialog(
+            title = stringResource(R.string.delete_title, profile.name),
+            body = stringResource(R.string.delete_body),
+            confirm = stringResource(R.string.delete_named, profile.name),
+            onDismiss = { deleting = false },
+        ) {
+            deleting = false
+            onDelete(profile.id)
+        }
+    }
+    if (removing) {
+        ConfirmDialog(
+            title = stringResource(R.string.remove_title, speaker.product.label),
+            body = stringResource(R.string.remove_body),
+            confirm = stringResource(R.string.remove_named, speaker.product.label),
+            onDismiss = { removing = false },
+        ) {
+            removing = false
+            onRemoveSpeaker()
+        }
     }
 }
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(body) },
+    confirmButton = { TextButton(onConfirm) { Text(confirm) } },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.keep)) } },
+)
 
 @Composable
 private fun statusCopy(status: TuningStatus): String = when (status) {
     TuningStatus.SpeakerNotConnected -> stringResource(R.string.status_not_connected)
     TuningStatus.WaitingForPlayer -> stringResource(R.string.status_waiting)
+    TuningStatus.SoundElsewhere -> stringResource(R.string.status_elsewhere)
     is TuningStatus.Active -> stringResource(R.string.status_active, status.players.joinToString())
     is TuningStatus.Blocked -> stringResource(R.string.status_blocked, status.player)
 }

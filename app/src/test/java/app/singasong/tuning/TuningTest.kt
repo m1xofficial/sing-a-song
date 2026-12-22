@@ -25,7 +25,9 @@ class TuningTest {
     @Test fun curveIsClamped() =
         assertEquals(10f, Tuning(List(10) { 10f }, Tone(bass = 10f)).curve().max(), 0.001f)
 
-    @Test fun boostLowersLevel() = assertEquals(-6f, preampDb(listOf(6f, -3f)), 0.001f)
+    @Test fun moderateBoostKeepsTheRestAsLoud() = assertEquals(0f, preampDb(listOf(4f, -3f)), 0.001f)
+
+    @Test fun onlyTheBoostAboveFourLowersLevel() = assertEquals(-6f, preampDb(listOf(10f, -3f)), 0.001f)
 
     @Test fun cutsKeepLevel() = assertEquals(0f, preampDb(listOf(-6f, -3f)), 0.001f)
 }

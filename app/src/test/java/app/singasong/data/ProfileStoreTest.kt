@@ -84,6 +84,41 @@ class ProfileStoreTest {
         assertEquals(1, speaker.profiles.size)
     }
 
+    @Test fun relinkingUpdatesTheProduct() {
+        store.addSpeaker(Product.OTHER, ADDRESS)
+        val profiles = speaker.profiles
+        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        assertEquals(Product.XTREME_3, speaker.product)
+        assertEquals(profiles, speaker.profiles)
+    }
+
+    @Test fun removingSelectedSpeakerSelectsAnother() {
+        store.addSpeaker(Product.OTHER, "other")
+        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.removeSpeaker(ADDRESS)
+        assertEquals("other", store.data.value.selected)
+        store.removeSpeaker("other")
+        assertEquals(AppData(), store.data.value)
+    }
+
+    @Test fun inconsistentFileStartsFresh() {
+        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        val good = file.readText()
+        val unknownActive = good.replace("\"activeId\":\"", "\"activeId\":\"x")
+        val missingBand = good.replaceFirst("\"tuning\":{}", "\"tuning\":{\"bands\":[1.0]}")
+        for (bad in listOf(unknownActive, missingBand)) {
+            assertTrue(bad != good)
+            file.writeText(bad)
+            assertEquals(AppData(), ProfileStore(file).data.value)
+            assertEquals(bad, File("${file.path}.damaged").readText())
+        }
+    }
+
+    @Test fun unreadableFileStartsFresh() {
+        val folderInTheWay = folder.newFolder("in-the-way.json")
+        assertEquals(AppData(), ProfileStore(folderInTheWay).data.value)
+    }
+
     @Test fun damagedFileStartsFresh() {
         file.writeText("{ not json")
         assertEquals(AppData(), ProfileStore(file).data.value)

@@ -2,9 +2,13 @@ package app.singasong
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
@@ -21,10 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.singasong.audio.TuningStatus
 import app.singasong.speaker.TuningService
 import app.singasong.speaker.hasBluetoothPermission
+import app.singasong.ui.Bluetooth
 import app.singasong.ui.PairedDevice
 import app.singasong.ui.SetupScreen
 import app.singasong.ui.SingTheme
@@ -32,15 +38,18 @@ import app.singasong.ui.TuneScreen
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as SingApp
-    private var bluetoothAllowed by mutableStateOf(false)
+    private var bluetooth by mutableStateOf(Bluetooth.NOT_ALLOWED)
+    private var refused = false
     private var devices by mutableStateOf(emptyList<PairedDevice>())
 
     private val askPermissions = registerForActivityResult(RequestMultiplePermissions()) { results ->
+        // After a second refusal Android stops showing its question, so the button now opens settings.
+        refused = results[BLUETOOTH_CONNECT] == false && !shouldShowRequestPermissionRationale(BLUETOOTH_CONNECT)
         refresh()
-        // After a second refusal Android stops showing its question, so settings is the only way.
-        if (results[BLUETOOTH_CONNECT] == false && !shouldShowRequestPermissionRationale(BLUETOOTH_CONNECT)) {
-            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-        }
+    }
+
+    private val bluetoothSwitched = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refresh()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +61,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        ContextCompat.registerReceiver(
+            this, bluetoothSwitched, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED,
+        )
+    }
+
+    override fun onPause() {
+        unregisterReceiver(bluetoothSwitched)
+        super.onPause()
     }
 
     @Composable
@@ -62,12 +79,12 @@ class MainActivity : ComponentActivity() {
         var changing by rememberSaveable { mutableStateOf(false) }
         val speaker = data.speakers.find { it.address == data.selected }
 
-        if (speaker == null || changing || !bluetoothAllowed) {
+        if (speaker == null || changing || bluetooth == Bluetooth.NOT_ALLOWED || bluetooth == Bluetooth.REFUSED) {
             BackHandler(enabled = speaker != null && changing) { changing = false }
             SetupScreen(
-                bluetoothAllowed = bluetoothAllowed,
+                bluetooth = bluetooth,
                 devices = devices,
-                onAllowBluetooth = ::requestPermissions,
+                onAllowBluetooth = { if (bluetooth == Bluetooth.REFUSED) openAppSettings() else requestPermissions() },
                 onOpenBluetoothSettings = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
                 onLink = { product, address ->
                     app.store.addSpeaker(product, address)
@@ -84,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 onAdd = { app.store.addProfile(speaker.address, it, speaker.activeProfile.tuning) },
                 onDelete = { app.store.deleteProfile(speaker.address, it) },
                 onChangeSpeaker = { changing = true },
+                onRemoveSpeaker = { app.store.removeSpeaker(speaker.address) },
             )
         }
     }
@@ -96,9 +114,13 @@ class MainActivity : ComponentActivity() {
     )
 
     private fun refresh() {
-        bluetoothAllowed = hasBluetoothPermission(this)
-        devices = if (bluetoothAllowed) pairedDevices() else emptyList()
-        if (bluetoothAllowed) startIfConnected()
+        bluetooth = when {
+            !hasBluetoothPermission(this) -> if (refused) Bluetooth.REFUSED else Bluetooth.NOT_ALLOWED
+            getSystemService(BluetoothManager::class.java).adapter?.isEnabled != true -> Bluetooth.OFF
+            else -> Bluetooth.READY
+        }
+        devices = if (bluetooth == Bluetooth.READY) pairedDevices() else emptyList()
+        if (bluetooth == Bluetooth.READY) startIfConnected()
         app.sessions.retry()
     }
 
@@ -117,6 +139,9 @@ class MainActivity : ComponentActivity() {
             .any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
         if (bluetoothAudio) TuningService.start(this, address)
     }
+
+    private fun openAppSettings() =
+        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun open(intent: Intent) {
         try {

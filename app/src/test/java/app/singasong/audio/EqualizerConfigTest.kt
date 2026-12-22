@@ -8,6 +8,13 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EqualizerConfigTest {
+    @Test fun limiterGuardsAgainstDistortion() {
+        val config = equalizerConfig()
+        assertTrue(config.isLimiterInUse)
+        val limiter = config.getChannelByChannelIndex(0).limiter
+        assertTrue(limiter.isEnabled && limiter.threshold < 0f && limiter.ratio >= 10f && limiter.postGain == 0f)
+    }
+
     /** Android splits sound into evenly spaced slices; a band that covers no slice does nothing. */
     @Test fun everyBandCoversPartOfTheSound() {
         for (sampleRate in listOf(44_100, 48_000)) {

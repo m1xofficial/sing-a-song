@@ -9,6 +9,9 @@
     <string name="link_title">Link it to this phone</string>
     <string name="bluetooth_reason">sing-a-song needs Bluetooth access to see your speaker and notice when it connects.</string>
     <string name="allow_bluetooth">Allow Bluetooth</string>
+    <string name="bluetooth_refused">Android is blocking Bluetooth access for sing-a-song. In app settings, open Permissions and allow Nearby devices.</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="bluetooth_off">Turn on Bluetooth to see your speaker.</string>
     <string name="pair_first">Pair your speaker in Android\'s Bluetooth settings first.</string>
     <string name="open_bluetooth_settings">Open Bluetooth settings</string>
     <string name="link_device">Link %1$s</string>
@@ -16,6 +19,7 @@
 
     <string name="status_not_connected">Connect your speaker to start tuning.</string>
     <string name="status_waiting">Speaker connected. Play or restart a song. If nothing changes, that player may not allow tuning.</string>
+    <string name="status_elsewhere">Sound is going to another device, so tuning is paused.</string>
     <string name="status_active">Tuning %1$s</string>
     <string name="status_blocked">Can\'t tune %1$s. Another equalizer or this phone may be blocking it.</string>
 
@@ -39,4 +43,8 @@
     <string name="delete_named">Delete %1$s</string>
     <string name="keep">Keep it</string>
     <string name="change_speaker">Change speaker</string>
+    <string name="remove_speaker">Remove speaker</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_body">All its profiles will be gone for good. It stays paired with your phone.</string>
+    <string name="remove_named">Remove %1$s</string>
 </resources>

@@ -44,7 +44,7 @@ class ScreenImagesTest {
     }
 
     @Composable private fun Setup() = SetupScreen(
-        true, listOf(PairedDevice("Car", "1"), PairedDevice("JBL Xtreme 3", "2")), {}, {}, { _, _ -> },
+        Bluetooth.READY, listOf(PairedDevice("Car", "1"), PairedDevice("JBL Xtreme 3", "2")), {}, {}, { _, _ -> },
     )
 
     @Composable private fun Tune() = TuneScreen(
@@ -56,7 +56,7 @@ class ScreenImagesTest {
             ),
             "2",
         ),
-        TuningStatus.Active(setOf("Spotify")), {}, {}, {}, {}, {},
+        TuningStatus.Active(setOf("Spotify")), {}, {}, {}, {}, {}, {},
     )
 
     @Test fun setupLight() = draw("setup-light", false, 1f) { Setup() }

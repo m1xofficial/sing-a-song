@@ -1,6 +1,7 @@
 package app.singasong.data
 
 import android.util.Log
+import app.singasong.tuning.BAND_HZ
 import app.singasong.tuning.Tuning
 import java.io.File
 import java.io.IOException
@@ -10,7 +11,6 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** Keeps speakers and profiles in one small JSON file, written after every change. */
@@ -21,12 +21,23 @@ class ProfileStore(private val file: File) {
 
     fun addSpeaker(product: Product, address: String) = change { data ->
         if (data.speakers.any { it.address == address }) {
-            data.copy(selected = address)
+            data.copy(
+                speakers = data.speakers.map { if (it.address == address) it.copy(product = product) else it },
+                selected = address,
+            )
         } else {
             val everyday = newProfile("Everyday", Tuning())
             val speaker = Speaker(product, address, listOf(everyday), everyday.id)
             data.copy(speakers = data.speakers + speaker, selected = address)
         }
+    }
+
+    fun removeSpeaker(address: String) = change { data ->
+        val remaining = data.speakers.filter { it.address != address }
+        data.copy(
+            speakers = remaining,
+            selected = if (data.selected == address) remaining.firstOrNull()?.address else data.selected,
+        )
     }
 
     fun selectSpeaker(address: String) = change { data ->
@@ -84,10 +95,25 @@ class ProfileStore(private val file: File) {
     private fun load(): AppData {
         if (!file.exists()) return AppData()
         return try {
-            json.decodeFromString(file.readText())
-        } catch (e: SerializationException) {
-            Files.move(file.toPath(), File("${file.path}.damaged").toPath(), REPLACE_EXISTING)
-            AppData()
+            json.decodeFromString<AppData>(file.readText()).also(::check)
+        } catch (_: IllegalArgumentException) { // includes malformed JSON
+            setAside()
+        } catch (_: IOException) {
+            setAside()
         }
+    }
+
+    private fun check(data: AppData) = data.speakers.forEach { speaker ->
+        require(speaker.profiles.any { it.id == speaker.activeId })
+        require(speaker.profiles.all { it.tuning.bands.size == BAND_HZ.size })
+    }
+
+    private fun setAside(): AppData {
+        try {
+            Files.move(file.toPath(), File("${file.path}.damaged").toPath(), REPLACE_EXISTING)
+        } catch (e: IOException) {
+            Log.w("ProfileStore", "Could not keep the damaged file", e)
+        }
+        return AppData()
     }
 }

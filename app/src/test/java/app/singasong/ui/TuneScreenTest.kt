@@ -40,6 +40,7 @@ class TuneScreenTest {
     private var status by mutableStateOf<TuningStatus>(TuningStatus.WaitingForPlayer)
     private var speaker by mutableStateOf(Speaker(Product.XTREME_3, "a", listOf(everyday, outdoors), "1"))
     private var added: String? = null
+    private var removed = 0
     private var deleted: String? = null
     private val tuning get() = speaker.activeProfile.tuning
 
@@ -56,6 +57,7 @@ class TuneScreenTest {
             onAdd = { added = it },
             onDelete = { deleted = it },
             onChangeSpeaker = {},
+            onRemoveSpeaker = { removed++ },
         )
     }
 
@@ -69,6 +71,7 @@ class TuneScreenTest {
             TuningStatus.SpeakerNotConnected to "Connect your speaker to start tuning.",
             TuningStatus.WaitingForPlayer to
                 "Speaker connected. Play or restart a song. If nothing changes, that player may not allow tuning.",
+            TuningStatus.SoundElsewhere to "Sound is going to another device, so tuning is paused.",
             TuningStatus.Active(setOf("Spotify", "VLC")) to "Tuning Spotify, VLC",
             TuningStatus.Blocked("Spotify") to
                 "Can't tune Spotify. Another equalizer or this phone may be blocking it.",
@@ -131,6 +134,14 @@ class TuneScreenTest {
         assertEquals(null, deleted)
         compose.onNodeWithText("Delete Everyday").performClick()
         assertEquals("1", deleted)
+    }
+
+    @Test fun removingASpeakerAsksFirst() {
+        show()
+        compose.onNodeWithText("Remove speaker").performScrollTo().performClick()
+        assertEquals(0, removed)
+        compose.onNodeWithText("Remove JBL Xtreme 3").performClick()
+        assertEquals(1, removed)
     }
 
     @Test fun lastProfileHidesDelete() {

@@ -25,11 +25,23 @@ private const val FRAME_MS = 40f
 internal fun equalizerConfig(): DynamicsProcessing.Config = DynamicsProcessing.Config.Builder(
     DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
     STEREO,
-    true, BAND_HZ.size, // the equalizer; every other stage stays off
+    true, BAND_HZ.size, // the equalizer
     false, 0,
     false, 0,
-    false,
-).setPreferredFrameDuration(FRAME_MS).build()
+    true, // the limiter
+).setPreferredFrameDuration(FRAME_MS).setLimiterAllChannelsTo(limiter()).build()
+
+/** Holds back the loudest peaks, so that boosted bands don't distort. */
+private fun limiter() = DynamicsProcessing.Limiter(
+    /* inUse = */ true,
+    /* enabled = */ true,
+    /* linkGroup = */ 0, // both channels together, so the stereo image stays put
+    /* attackTime (ms) = */ 1f,
+    /* releaseTime (ms) = */ 60f,
+    /* ratio = */ 10f,
+    /* threshold (dB) = */ -1f,
+    /* postGain (dB) = */ 0f,
+)
 
 internal fun upperEdgeHz(band: Int): Float =
     if (band == BAND_HZ.lastIndex) 20_000f else sqrt(BAND_HZ[band].toFloat() * BAND_HZ[band + 1])

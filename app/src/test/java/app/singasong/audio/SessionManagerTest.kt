@@ -127,6 +127,21 @@ class SessionManagerTest {
         created.forEach { assertEquals(next.curve(), it.curve) }
     }
 
+    @Test fun soundGoingElsewherePausesTuningAndResumes() {
+        val next = Tuning(tone = Tone(treble = 3f))
+        manager.start(tuning)
+        manager.open(7, "music")
+        manager.setSoundElsewhere(true)
+        assertTrue(created.single().released)
+        assertEquals(TuningStatus.SoundElsewhere, status)
+        manager.update(next)
+        manager.open(8, "other")
+        assertEquals(1, created.size)
+        manager.setSoundElsewhere(false)
+        assertEquals(TuningStatus.Active(setOf("music", "other")), status)
+        assertEquals(next.curve(), created[1].curve)
+    }
+
     @Test fun stopReleasesAll() {
         manager.start(tuning)
         manager.open(7, "a")

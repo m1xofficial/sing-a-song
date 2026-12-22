@@ -8,15 +8,16 @@ around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
 - Ten-band equalizer, plus Bass, Vocals and Treble sliders
 - Several sound profiles for each speaker
 - Applies the active profile when your speaker connects
-- Lowers the overall level when you boost a range, to avoid distortion
+- Boosts up to 4 dB are really louder; beyond that the rest is turned down instead.
+  A limiter holds back the loudest peaks to avoid distortion
 
 ## Limits
 
 - Needs Android 9 or newer.
 - It adjusts sound on the phone, before it reaches the speaker. It does not change
   settings stored on the speaker, such as PartyBoost or firmware.
-- It tunes players whenever the speaker is connected, even if you send the sound to
-  other headphones at the time.
+- On Android 13 or newer, tuning pauses while sound goes to another device, such as
+  headphones. Older versions can't tell, so those devices get the speaker's tuning too.
 - Tuning adds a very short delay, which may show when watching video.
 - It works with music players that tell Android when they start playing. Some
   players and phones don't, and another equalizer app can take over. The app shows

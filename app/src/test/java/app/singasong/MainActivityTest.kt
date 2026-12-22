@@ -1,7 +1,10 @@
 package app.singasong
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.Intent
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -57,11 +60,27 @@ class MainActivityTest {
         }
     }
 
+    @Test fun turningBluetoothOnUpdatesTheOpenScreen() {
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+        val adapter = shadowOf(app.getSystemService(BluetoothManager::class.java).adapter)
+        adapter.setState(BluetoothAdapter.STATE_OFF)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Turn on Bluetooth to see your speaker.").performScrollTo().assertIsDisplayed()
+            adapter.setState(BluetoothAdapter.STATE_ON)
+            app.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED))
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            compose.onNodeWithText("Pair your speaker in Android's Bluetooth settings first.")
+                .performScrollTo().assertIsDisplayed()
+        }
+    }
+
     @Test fun linkingThenTuningIsSaved() {
         shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
         val adapter = app.getSystemService(BluetoothManager::class.java).adapter
         val device = adapter.getRemoteDevice(XTREME)
         shadowOf(device).setName("JBL Xtreme 3")
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
         shadowOf(adapter).setBondedDevices(setOf(device))
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("Link JBL Xtreme 3").performScrollTo().performClick()

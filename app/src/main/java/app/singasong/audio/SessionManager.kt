@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed interface TuningStatus {
     data object SpeakerNotConnected : TuningStatus
     data object WaitingForPlayer : TuningStatus
+    data object SoundElsewhere : TuningStatus
     data class Active(val players: Set<String>) : TuningStatus
     data class Blocked(val player: String) : TuningStatus
 }
@@ -20,6 +21,7 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
 
     private val sessions = linkedMapOf<Int, Session>()
     private var tuning: Tuning? = null // null while the speaker is not connected
+    private var soundElsewhere = false
     private val state = MutableStateFlow<TuningStatus>(TuningStatus.SpeakerNotConnected)
     val status: StateFlow<TuningStatus> = state.asStateFlow()
 
@@ -31,6 +33,21 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
         if (tuning == null && !evenIfStopped) return
         tuning = next
         sessions.forEach { (id, session) -> tune(id, session) }
+        refreshStatus()
+    }
+
+    /** Pauses tuning while sound goes to something other than the speaker, such as headphones. */
+    fun setSoundElsewhere(elsewhere: Boolean) {
+        if (elsewhere == soundElsewhere) return
+        soundElsewhere = elsewhere
+        sessions.forEach { (id, session) ->
+            if (elsewhere) {
+                session.effect?.release()
+                session.effect = null
+            } else {
+                tune(id, session)
+            }
+        }
         refreshStatus()
     }
 
@@ -58,11 +75,13 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
         sessions.values.forEach { it.effect?.release() }
         sessions.clear()
         tuning = null
+        soundElsewhere = false
         refreshStatus()
     }
 
     /** Phones without support, and players that have gone away, fail with runtime exceptions. */
     private fun tune(id: Int, session: Session) {
+        if (soundElsewhere) return
         val curve = tuning?.curve() ?: return
         try {
             val effect = session.effect ?: createEffect(id).also { created ->
@@ -88,6 +107,7 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
         val tuned = sessions.values.filter { it.effect?.isActive == true }.map { it.player }.toSet()
         state.value = when {
             tuning == null -> TuningStatus.SpeakerNotConnected
+            soundElsewhere -> TuningStatus.SoundElsewhere
             tuned.isNotEmpty() -> TuningStatus.Active(tuned)
             sessions.isNotEmpty() -> TuningStatus.Blocked(sessions.values.last().player)
             else -> TuningStatus.WaitingForPlayer

@@ -112,6 +112,56 @@ class SpeakerTest {
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
     }
 
+    @Test fun otherConnectedSpeakerTakesOverWhenOneDisconnects() {
+        val proxy = connectBoth()
+        val service = startService()
+        shadowOf(Looper.getMainLooper()).idle()
+        playerOpens(7)
+        shadowOf(proxy).removeDevice(device(XTREME))
+        audioConnection(XTREME, BluetoothProfile.STATE_DISCONNECTED)
+        assertEquals(STRANGER, app.connectedSpeaker.value)
+        assertEquals(TuningStatus.Active(setOf("com.example.music")), status)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test fun removingTheConnectedSpeakerStops() {
+        val service = startService()
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        app.store.removeSpeaker(XTREME)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(TuningStatus.SpeakerNotConnected, status)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test fun startingTwiceThenStoppingLeavesNoBluetoothConnectionOpen() {
+        connectBoth()
+        val service = startService()
+        service.startCommand(0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        service.destroy()
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        assertFalse(shadowOf(adapter).hasActiveProfileProxy(BluetoothProfile.A2DP))
+    }
+
+    @Test fun onlyAKnownOtherOutputCountsAsElsewhere() {
+        assertFalse(isElsewhere(emptyList(), XTREME))
+        assertFalse(isElsewhere(listOf(Output(true, XTREME)), XTREME))
+        assertFalse(isElsewhere(listOf(Output(true, "XX:XX:XX:XX:44:55")), XTREME))
+        assertFalse(isElsewhere(listOf(Output(true, "")), XTREME))
+        assertTrue(isElsewhere(listOf(Output(true, STRANGER)), XTREME))
+        assertTrue(isElsewhere(listOf(Output(false, "")), XTREME))
+    }
+
+    private fun connectBoth(): BluetoothA2dp {
+        app.store.addSpeaker(Product.OTHER, STRANGER)
+        val proxy = Shadow.newInstanceOf(BluetoothA2dp::class.java)
+        shadowOf(app.getSystemService(BluetoothManager::class.java).adapter)
+            .setProfileProxy(BluetoothProfile.A2DP, proxy)
+        shadowOf(proxy).addDevice(device(XTREME), BluetoothProfile.STATE_CONNECTED)
+        shadowOf(proxy).addDevice(device(STRANGER), BluetoothProfile.STATE_CONNECTED)
+        return proxy
+    }
+
     @Test fun choosingAnotherConnectedSpeakerSwitchesToIt() {
         val proxy = Shadow.newInstanceOf(BluetoothA2dp::class.java)
         val adapter = app.getSystemService(BluetoothManager::class.java).adapter

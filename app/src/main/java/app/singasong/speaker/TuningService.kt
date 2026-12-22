@@ -14,6 +14,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.AudioEffect
 import android.os.Build
 import android.util.Log
@@ -41,6 +45,9 @@ class TuningService : LifecycleService() {
     private var requestedAddress: String? = null
     private var lastStartId = 0
     private var a2dp: BluetoothProfile? = null
+    private var proxyRequested = false
+    private var destroyed = false
+    private var outputCheck: Job? = null
     private var timeout: Job? = null
 
     private val receiver = object : BroadcastReceiver() {
@@ -57,10 +64,13 @@ class TuningService : LifecycleService() {
                 BluetoothAdapter.ACTION_STATE_CHANGED -> when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                     BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> onBluetoothLost()
                 }
-                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> app.sessions.open(
-                    intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0),
-                    playerName(intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)),
-                )
+                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
+                    app.sessions.open(
+                        intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0),
+                        playerName(intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)),
+                    )
+                    checkOutput()
+                }
                 AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION ->
                     app.sessions.close(intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0))
             }
@@ -69,11 +79,24 @@ class TuningService : LifecycleService() {
 
     private val proxyListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            if (destroyed) {
+                closeProxy(proxy)
+                return
+            }
             a2dp = proxy
             checkConnectedDevices()
         }
 
         override fun onServiceDisconnected(profile: Int) = onBluetoothLost()
+    }
+
+    private val outputDevices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = checkOutput()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = checkOutput()
+    }
+
+    private val playback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = checkOutput()
     }
 
     override fun onCreate() {
@@ -86,8 +109,15 @@ class TuningService : LifecycleService() {
         }
         // Exported because music players are other apps.
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        val audio = getSystemService(AudioManager::class.java)
+        audio.registerAudioDeviceCallback(outputDevices, null)
+        audio.registerAudioPlaybackCallback(playback, null)
         lifecycleScope.launch {
-            app.store.data.collect { savedSpeaker(connectedAddress)?.let { app.sessions.update(it.activeProfile.tuning) } }
+            app.store.data.collect {
+                val address = connectedAddress ?: return@collect
+                val speaker = savedSpeaker(address)
+                if (speaker == null) onAudioDisconnected(address) else app.sessions.update(speaker.activeProfile.tuning)
+            }
         }
     }
 
@@ -100,9 +130,9 @@ class TuningService : LifecycleService() {
             return START_NOT_STICKY
         }
         showNotification(savedSpeaker(connectedAddress))
-        if (a2dp == null) {
-            getSystemService(BluetoothManager::class.java).adapter
-                ?.getProfileProxy(this, proxyListener, BluetoothProfile.A2DP)
+        if (!proxyRequested) {
+            proxyRequested = getSystemService(BluetoothManager::class.java).adapter
+                ?.getProfileProxy(this, proxyListener, BluetoothProfile.A2DP) == true
         } else {
             checkConnectedDevices()
         }
@@ -115,8 +145,12 @@ class TuningService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         unregisterReceiver(receiver)
-        a2dp?.let { getSystemService(BluetoothManager::class.java).adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+        val audio = getSystemService(AudioManager::class.java)
+        audio.unregisterAudioDeviceCallback(outputDevices)
+        audio.unregisterAudioPlaybackCallback(playback)
+        a2dp?.let(::closeProxy)
         connectedAddress = null
         app.sessions.stop()
         super.onDestroy()
@@ -125,9 +159,31 @@ class TuningService : LifecycleService() {
     /** Stops, unless another start is already on its way: Android crashes apps that skip one. */
     private fun finish() = stopSelf(lastStartId)
 
-    private fun checkConnectedDevices() {
+    private fun closeProxy(proxy: BluetoothProfile) {
+        getSystemService(BluetoothManager::class.java).adapter?.closeProfileProxy(BluetoothProfile.A2DP, proxy)
+    }
+
+    /** Checks now and again shortly after, because Android moves the sound a moment after it says so. */
+    private fun checkOutput() {
+        outputCheck?.cancel()
+        outputCheck = lifecycleScope.launch {
+            updateOutput()
+            delay(OUTPUT_SETTLE_MS)
+            updateOutput()
+        }
+    }
+
+    private fun updateOutput() {
+        val address = connectedAddress ?: return
+        app.sessions.setSoundElsewhere(
+            isElsewhere(getSystemService(AudioManager::class.java).musicOutputs(), address),
+        )
+    }
+
+    private fun checkConnectedDevices(except: String? = null) {
         try {
-            val connected = a2dp?.connectedDevices.orEmpty().map { it.address }.filter { savedSpeaker(it) != null }
+            val connected = a2dp?.connectedDevices.orEmpty().map { it.address }
+                .filter { it != except && savedSpeaker(it) != null }
             // The speaker just asked for wins; otherwise keep the one already in use.
             val address = connected.find { it == requestedAddress } ?: connectedAddress ?: connected.firstOrNull()
             if (address != null && address != connectedAddress) onAudioConnected(address)
@@ -143,17 +199,24 @@ class TuningService : LifecycleService() {
         app.store.selectSpeaker(address) // so the app opens on the speaker in use
         showNotification(speaker)
         app.sessions.start(speaker.activeProfile.tuning)
+        checkOutput()
     }
 
     private fun onAudioDisconnected(address: String) {
         if (address != connectedAddress) return
         connectedAddress = null
-        app.sessions.stop()
-        finish()
+        checkConnectedDevices(except = address) // another saved speaker may still be playing
+        if (connectedAddress == null) stopTuning()
     }
 
     private fun onBluetoothLost() {
-        connectedAddress?.let(::onAudioDisconnected)
+        if (connectedAddress != null) stopTuning()
+    }
+
+    private fun stopTuning() {
+        connectedAddress = null
+        app.sessions.stop()
+        finish()
     }
 
     private fun savedSpeaker(address: String?): Speaker? =
@@ -196,6 +259,7 @@ class TuningService : LifecycleService() {
         private const val CHANNEL = "tuning"
         private const val NOTIFICATION_ID = 1
         private const val AUDIO_TIMEOUT_MS = 30_000L
+        private const val OUTPUT_SETTLE_MS = 1_000L
 
         /** Does nothing without Bluetooth permission; the setup screen explains that case. */
         fun start(context: Context, address: String) {

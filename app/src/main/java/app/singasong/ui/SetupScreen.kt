@@ -35,9 +35,12 @@ import app.singasong.data.Product
 
 data class PairedDevice(val name: String, val address: String)
 
+/** What stands between the app and the list of paired devices. */
+enum class Bluetooth { NOT_ALLOWED, REFUSED, OFF, READY }
+
 @Composable
 fun SetupScreen(
-    bluetoothAllowed: Boolean,
+    bluetooth: Bluetooth,
     devices: List<PairedDevice>,
     onAllowBluetooth: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
@@ -58,14 +61,14 @@ fun SetupScreen(
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.link_title), style = MaterialTheme.typography.headlineSmall)
             when {
-                !bluetoothAllowed -> {
-                    Text(stringResource(R.string.bluetooth_reason), style = MaterialTheme.typography.bodyLarge)
-                    Button(onAllowBluetooth) { Text(stringResource(R.string.allow_bluetooth)) }
-                }
-                devices.isEmpty() -> {
-                    Text(stringResource(R.string.pair_first), style = MaterialTheme.typography.bodyLarge)
-                    Button(onOpenBluetoothSettings) { Text(stringResource(R.string.open_bluetooth_settings)) }
-                }
+                bluetooth == Bluetooth.NOT_ALLOWED ->
+                    Step(R.string.bluetooth_reason, R.string.allow_bluetooth, onAllowBluetooth)
+                bluetooth == Bluetooth.REFUSED ->
+                    Step(R.string.bluetooth_refused, R.string.open_app_settings, onAllowBluetooth)
+                bluetooth == Bluetooth.OFF ->
+                    Step(R.string.bluetooth_off, R.string.open_bluetooth_settings, onOpenBluetoothSettings)
+                devices.isEmpty() ->
+                    Step(R.string.pair_first, R.string.open_bluetooth_settings, onOpenBluetoothSettings)
                 else -> DeviceList(devices, product) { onLink(product, it) }
             }
             Spacer(Modifier.height(8.dp))
@@ -76,6 +79,12 @@ fun SetupScreen(
             )
         }
     }
+}
+
+@Composable
+private fun Step(text: Int, button: Int, onClick: () -> Unit) {
+    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
+    Button(onClick) { Text(stringResource(button)) }
 }
 
 @Composable

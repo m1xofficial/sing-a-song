@@ -14,7 +14,9 @@ finer control over sound than they have today.
   cooperate, the app says so.
 - **Profiles:** several per product (e.g. "Xtreme 3, outdoors"), switched
   automatically when that product connects.
-- **Safe limits:** boosting a range lowers the overall level to avoid distortion.
+- **Safe limits:** boosts up to 4 dB are really louder; only the part above that
+  lowers the overall level, and a limiter holds back peaks. (Changed after the
+  owner heard version 0.1, where boosting vocals only made the rest quieter.)
 
 ## Non-goals (first version)
 iPhone, accounts, an "A or B?" listening test (proposed, then dropped by the
