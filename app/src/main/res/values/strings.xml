@@ -3,4 +3,39 @@
     <string name="channel_name">Speaker tuning</string>
     <string name="on_for_speaker">On for %1$s</string>
     <string name="unknown_player">Unknown player</string>
+
+    <string name="setup_title">Which JBL do you have?</string>
+    <string name="link_title">Link it to this phone</string>
+    <string name="bluetooth_reason">sing-a-song needs Bluetooth access to see your speaker and notice when it connects.</string>
+    <string name="allow_bluetooth">Allow Bluetooth</string>
+    <string name="pair_first">Pair your speaker in Android\'s Bluetooth settings first.</string>
+    <string name="open_bluetooth_settings">Open Bluetooth settings</string>
+    <string name="link_device">Link %1$s</string>
+    <string name="unofficial">Unofficial app. Not made or endorsed by JBL.</string>
+
+    <string name="status_not_connected">Connect your speaker to start tuning.</string>
+    <string name="status_waiting">Speaker connected. Play or restart a song. If nothing changes, that player may not allow tuning.</string>
+    <string name="status_active">Tuning %1$s</string>
+    <string name="status_blocked">Can\'t tune %1$s. Another equalizer or this phone may be blocking it.</string>
+
+    <string name="equalizer_hint">Drag a strip up or down</string>
+    <string name="band_reading">%1$d Hz at %2$s</string>
+    <string name="band_label">%1$d hertz</string>
+    <string name="bass">Bass</string>
+    <string name="vocals">Vocals</string>
+    <string name="treble">Treble</string>
+
+    <string name="new_profile">New profile</string>
+    <string name="new_profile_title">New profile</string>
+    <string name="new_profile_body">It starts as a copy of the sound you have now.</string>
+    <string name="name">Name</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="reset">Reset to flat</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="delete_title">Delete %1$s?</string>
+    <string name="delete_body">Its settings will be gone for good.</string>
+    <string name="delete_named">Delete %1$s</string>
+    <string name="keep">Keep it</string>
+    <string name="change_speaker">Change speaker</string>
 </resources>

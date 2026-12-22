@@ -1,0 +1,60 @@
+package app.singasong
+
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.bluetooth.BluetoothManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.singasong.data.Product
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+private const val XTREME = "00:11:22:33:44:55"
+
+@RunWith(AndroidJUnit4::class)
+@Config(application = TestApp::class)
+class MainActivityTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val app = ApplicationProvider.getApplicationContext<TestApp>()
+
+    @Test fun asksForBluetoothWhenNotAllowed() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Allow Bluetooth").assertIsDisplayed()
+        }
+    }
+
+    @Test fun losingPermissionLaterReturnsToTheExplanation() {
+        app.store.addSpeaker(Product.XTREME_3, XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Allow Bluetooth").assertIsDisplayed()
+        }
+    }
+
+    @Test fun linkingThenTuningIsSaved() {
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val device = adapter.getRemoteDevice(XTREME)
+        shadowOf(device).setName("JBL Xtreme 3")
+        shadowOf(adapter).setBondedDevices(setOf(device))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Link JBL Xtreme 3").performScrollTo().performClick()
+            compose.onNodeWithText("Connect your speaker to start tuning.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Bass").performScrollTo()
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+            compose.waitForIdle()
+        }
+        assertEquals(4f, app.store.data.value.speakers.single().activeProfile.tuning.tone.bass, 0.001f)
+    }
+}

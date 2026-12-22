@@ -1,0 +1,145 @@
+package app.singasong.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.singasong.audio.TuningStatus
+import app.singasong.data.Product
+import app.singasong.data.Profile
+import app.singasong.data.Speaker
+import app.singasong.tuning.Tone
+import app.singasong.tuning.Tuning
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TuneScreenTest {
+    @get:Rule val compose = createComposeRule()
+    private val everyday = Profile("1", "Everyday", Tuning())
+    private val outdoors = Profile("2", "Outdoors", Tuning(tone = Tone(bass = 3f)))
+    private var status by mutableStateOf<TuningStatus>(TuningStatus.WaitingForPlayer)
+    private var speaker by mutableStateOf(Speaker(Product.XTREME_3, "a", listOf(everyday, outdoors), "1"))
+    private var added: String? = null
+    private var deleted: String? = null
+    private val tuning get() = speaker.activeProfile.tuning
+
+    private fun show() = compose.setContent {
+        TuneScreen(
+            speaker = speaker,
+            status = status,
+            onTuning = { next ->
+                speaker = speaker.copy(
+                    profiles = speaker.profiles.map { if (it.id == speaker.activeId) it.copy(tuning = next) else it },
+                )
+            },
+            onActivate = { speaker = speaker.copy(activeId = it) },
+            onAdd = { added = it },
+            onDelete = { deleted = it },
+            onChangeSpeaker = {},
+        )
+    }
+
+    private fun setSlider(label: String, value: Float) =
+        compose.onNodeWithContentDescription(label).performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+
+    @Test fun eachStatusShowsItsCopy() {
+        show()
+        mapOf(
+            TuningStatus.SpeakerNotConnected to "Connect your speaker to start tuning.",
+            TuningStatus.WaitingForPlayer to
+                "Speaker connected. Play or restart a song. If nothing changes, that player may not allow tuning.",
+            TuningStatus.Active(setOf("Spotify", "VLC")) to "Tuning Spotify, VLC",
+            TuningStatus.Blocked("Spotify") to
+                "Can't tune Spotify. Another equalizer or this phone may be blocking it.",
+        ).forEach { (next, copy) ->
+            status = next
+            compose.waitForIdle()
+            compose.onNodeWithText(copy).assertIsDisplayed()
+        }
+    }
+
+    @Test fun bassSliderReportsChange() {
+        show()
+        setSlider("Bass", 4.2f)
+        assertEquals(4f, tuning.tone.bass, 0.001f)
+    }
+
+    @Test fun bandReportsChangeInHalfSteps() {
+        show()
+        setSlider("62 hertz", -3.4f)
+        assertEquals(-3.5f, tuning.bands[1], 0.001f)
+        assertEquals(0f, tuning.bands[0], 0.001f)
+    }
+
+    @Test fun draggingABandUpBoostsIt() {
+        show()
+        compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertTrue("was ${tuning.bands[5]}", tuning.bands[5] > 3f)
+    }
+
+    @Test fun choosingAProfileActivatesIt() {
+        show()
+        compose.onNodeWithText("Outdoors").performClick()
+        assertEquals("2", speaker.activeId)
+    }
+
+    @Test fun addingAProfileNeedsAName() {
+        show()
+        compose.onNodeWithText("New profile").performScrollTo().performClick()
+        compose.onNodeWithText("Create").assertIsNotEnabled()
+        compose.onNodeWithText("Name").performTextInput(" Party ")
+        compose.onNodeWithText("Create").performClick()
+        assertEquals("Party", added)
+    }
+
+    @Test fun deletingAsksFirst() {
+        show()
+        compose.onNodeWithText("Delete profile").performScrollTo().performClick()
+        assertEquals(null, deleted)
+        compose.onNodeWithText("Delete Everyday").performClick()
+        assertEquals("1", deleted)
+    }
+
+    @Test fun lastProfileHidesDelete() {
+        speaker = speaker.copy(profiles = listOf(everyday))
+        show()
+        compose.onAllNodesWithText("Delete profile").assertCountEquals(0)
+    }
+
+    @Test fun resetMakesTheProfileFlat() {
+        speaker = speaker.copy(activeId = "2")
+        show()
+        compose.onNodeWithText("Reset to flat").performScrollTo().performClick()
+        assertEquals(Tuning(), tuning)
+    }
+
+    @Test fun slidersHaveSpokenLabels() {
+        show()
+        compose.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+                .and(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)),
+        ).assertCountEquals(13)
+    }
+}
