@@ -15,6 +15,9 @@ around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
 - Needs Android 9 or newer.
 - It adjusts sound on the phone, before it reaches the speaker. It does not change
   settings stored on the speaker, such as PartyBoost or firmware.
+- It tunes players whenever the speaker is connected, even if you send the sound to
+  other headphones at the time.
+- Tuning adds a very short delay, which may show when watching video.
 - It works with music players that tell Android when they start playing. Some
   players and phones don't, and another equalizer app can take over. The app shows
   whether tuning is active.
@@ -36,7 +39,8 @@ Automated tests cannot hear the result, so check these on a phone:
 
 1. Link the Xtreme 3 on the first screen.
 2. With the speaker connected, start a song. The app should say it is tuning that player.
-3. Move Bass to one end, then the other. The sound should change.
+3. Move Bass to one end, then the other. The sound should change. Do the same with
+   the 31 and 62 bars. Then watch a video and check that lips and sound match.
 4. Make a second profile and switch between the two while music plays.
 5. Turn the speaker off and on, play a song, and check that tuning returns.
 

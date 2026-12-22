@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.audio.TuningStatus
 import app.singasong.data.Product
@@ -94,9 +94,20 @@ class TuneScreenTest {
 
     @Test fun draggingABandUpBoostsIt() {
         show()
-        compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput { swipeUp() }
+        compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput {
+            swipe(center, topCenter)
+        }
         compose.waitForIdle()
         assertTrue("was ${tuning.bands[5]}", tuning.bands[5] > 3f)
+    }
+
+    @Test fun swipingAwayFromTheBarLeavesTheBandAlone() {
+        show()
+        compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput {
+            swipe(bottomCenter, center)
+        }
+        compose.waitForIdle()
+        assertEquals(0f, tuning.bands[5], 0.001f)
     }
 
     @Test fun choosingAProfileActivatesIt() {

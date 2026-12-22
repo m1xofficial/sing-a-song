@@ -2,6 +2,7 @@ package app.singasong.speaker
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -28,6 +29,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 
 private const val XTREME = "00:11:22:33:44:55"
 private const val STRANGER = "66:77:88:99:AA:BB"
@@ -89,9 +91,39 @@ class SpeakerTest {
         assertNull(shadowOf(app).nextStartedService)
     }
 
-    @Test fun showsNotificationNamingTheSpeaker() {
-        val notification = shadowOf(startService().get()).lastForegroundNotification
-        assertEquals("On for JBL Xtreme 3", notification.extras.getString("android.title"))
+    @Test fun notificationNamesTheSpeakerOnlyOnceConnected() {
+        val service = shadowOf(startService().get())
+        fun title() = service.lastForegroundNotification.extras.getString("android.title")
+        assertEquals("Looking for your speaker", title())
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        assertEquals("On for JBL Xtreme 3", title())
+    }
+
+    @Test fun turningBluetoothOffStops() {
+        val service = startService()
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        playerOpens(7)
+        broadcast(
+            Intent(BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_TURNING_OFF),
+        )
+        assertEquals(TuningStatus.SpeakerNotConnected, status)
+        assertNull(app.connectedSpeaker.value)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test fun choosingAnotherConnectedSpeakerSwitchesToIt() {
+        val proxy = Shadow.newInstanceOf(BluetoothA2dp::class.java)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setProfileProxy(BluetoothProfile.A2DP, proxy)
+        shadowOf(proxy).addDevice(device(XTREME), BluetoothProfile.STATE_CONNECTED)
+        shadowOf(proxy).addDevice(device(STRANGER), BluetoothProfile.STATE_CONNECTED)
+        val service = startService()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(XTREME, app.connectedSpeaker.value)
+        app.store.addSpeaker(Product.OTHER, STRANGER)
+        service.get().onStartCommand(Intent().putExtra(TuningService.EXTRA_ADDRESS, STRANGER), 0, 2)
+        assertEquals(STRANGER, app.connectedSpeaker.value)
     }
 
     @Test fun playerIsTunedOnceSpeakerPlaysAudio() {

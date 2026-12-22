@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.data.Product
+import app.singasong.tuning.Tuning
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,20 @@ class MainActivityTest {
         app.store.addSpeaker(Product.XTREME_3, XTREME)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("Allow Bluetooth").assertIsDisplayed()
+        }
+    }
+
+    @Test fun anotherSpeakersTuningIsNotClaimed() {
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+        app.store.addSpeaker(Product.XTREME_3, XTREME)
+        app.sessions.start(Tuning())
+        app.sessions.open(7, "Spotify")
+        app.connectedSpeaker.value = "66:77:88:99:AA:BB"
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Connect your speaker to start tuning.").assertIsDisplayed()
+            app.connectedSpeaker.value = XTREME
+            compose.waitForIdle()
+            compose.onNodeWithText("Tuning Spotify").assertIsDisplayed()
         }
     }
 

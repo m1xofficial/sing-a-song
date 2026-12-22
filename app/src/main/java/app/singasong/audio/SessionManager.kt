@@ -43,6 +43,12 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
         refreshStatus()
     }
 
+    /** Tries again with players that could not be tuned before. */
+    fun retry() {
+        sessions.forEach { (id, session) -> if (session.effect == null) tune(id, session) }
+        refreshStatus()
+    }
+
     fun close(sessionId: Int) {
         sessions.remove(sessionId)?.effect?.release()
         refreshStatus()
@@ -63,7 +69,8 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
                 session.effect = created
                 created.onControlChanged = { onControlChanged(id, session) }
             }
-            effect.apply(curve, preampDb(curve))
+            // Without control, keep the effect: it reports when control comes back.
+            if (effect.hasControl) effect.apply(curve, preampDb(curve))
         } catch (_: RuntimeException) {
             session.effect?.release()
             session.effect = null
@@ -78,7 +85,7 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
     }
 
     private fun refreshStatus() {
-        val tuned = sessions.values.filter { it.effect?.hasControl == true }.map { it.player }.toSet()
+        val tuned = sessions.values.filter { it.effect?.isActive == true }.map { it.player }.toSet()
         state.value = when {
             tuning == null -> TuningStatus.SpeakerNotConnected
             tuned.isNotEmpty() -> TuningStatus.Active(tuned)

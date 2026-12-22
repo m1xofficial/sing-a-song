@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.singasong.audio.TuningStatus
 import app.singasong.speaker.TuningService
 import app.singasong.speaker.hasBluetoothPermission
 import app.singasong.ui.PairedDevice
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private fun Content() {
         val data by app.store.data.collectAsStateWithLifecycle()
         val status by app.sessions.status.collectAsStateWithLifecycle()
+        val connected by app.connectedSpeaker.collectAsStateWithLifecycle()
         var changing by rememberSaveable { mutableStateOf(false) }
         val speaker = data.speakers.find { it.address == data.selected }
 
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity() {
         } else {
             TuneScreen(
                 speaker = speaker,
-                status = status,
+                status = if (connected == speaker.address) status else TuningStatus.SpeakerNotConnected,
                 onTuning = { app.store.updateTuning(speaker.address, speaker.activeId, it) },
                 onActivate = { app.store.activate(speaker.address, it) },
                 onAdd = { app.store.addProfile(speaker.address, it, speaker.activeProfile.tuning) },
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
         bluetoothAllowed = hasBluetoothPermission(this)
         devices = if (bluetoothAllowed) pairedDevices() else emptyList()
         if (bluetoothAllowed) startIfConnected()
+        app.sessions.retry()
     }
 
     private fun pairedDevices(): List<PairedDevice> = try {

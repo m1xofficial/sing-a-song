@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
@@ -32,7 +33,13 @@ import kotlinx.coroutines.launch
 /** Runs while a saved speaker is connected, keeping its active profile applied to music players. */
 class TuningService : LifecycleService() {
     private val app get() = application as SingApp
-    private var connectedAddress: String? = null
+    private var connectedAddress: String?
+        get() = app.connectedSpeaker.value
+        set(value) {
+            app.connectedSpeaker.value = value
+        }
+    private var requestedAddress: String? = null
+    private var lastStartId = 0
     private var a2dp: BluetoothProfile? = null
     private var timeout: Job? = null
 
@@ -45,6 +52,10 @@ class TuningService : LifecycleService() {
                         BluetoothProfile.STATE_CONNECTED -> onAudioConnected(address)
                         BluetoothProfile.STATE_DISCONNECTED -> onAudioDisconnected(address)
                     }
+                }
+                // Some Android versions don't report the speaker disconnecting in this case.
+                BluetoothAdapter.ACTION_STATE_CHANGED -> when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> onBluetoothLost()
                 }
                 AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> app.sessions.open(
                     intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0),
@@ -62,15 +73,14 @@ class TuningService : LifecycleService() {
             checkConnectedDevices()
         }
 
-        override fun onServiceDisconnected(profile: Int) {
-            a2dp = null
-        }
+        override fun onServiceDisconnected(profile: Int) = onBluetoothLost()
     }
 
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter().apply {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
             addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         }
@@ -83,12 +93,13 @@ class TuningService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        val speaker = savedSpeaker(intent?.getStringExtra(EXTRA_ADDRESS))
-        if (speaker == null || !hasBluetoothPermission(this)) {
+        lastStartId = startId
+        requestedAddress = intent?.getStringExtra(EXTRA_ADDRESS)
+        if (savedSpeaker(requestedAddress) == null || !hasBluetoothPermission(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        showNotification(savedSpeaker(connectedAddress) ?: speaker)
+        showNotification(savedSpeaker(connectedAddress))
         if (a2dp == null) {
             getSystemService(BluetoothManager::class.java).adapter
                 ?.getProfileProxy(this, proxyListener, BluetoothProfile.A2DP)
@@ -98,7 +109,7 @@ class TuningService : LifecycleService() {
         timeout?.cancel()
         timeout = lifecycleScope.launch {
             delay(AUDIO_TIMEOUT_MS)
-            if (connectedAddress == null) stopSelf()
+            if (connectedAddress == null) finish()
         }
         return START_REDELIVER_INTENT
     }
@@ -106,18 +117,23 @@ class TuningService : LifecycleService() {
     override fun onDestroy() {
         unregisterReceiver(receiver)
         a2dp?.let { getSystemService(BluetoothManager::class.java).adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+        connectedAddress = null
         app.sessions.stop()
         super.onDestroy()
     }
 
+    /** Stops, unless another start is already on its way: Android crashes apps that skip one. */
+    private fun finish() = stopSelf(lastStartId)
+
     private fun checkConnectedDevices() {
-        if (connectedAddress != null) return
         try {
-            a2dp?.connectedDevices?.firstOrNull { savedSpeaker(it.address) != null }
-                ?.let { onAudioConnected(it.address) }
+            val connected = a2dp?.connectedDevices.orEmpty().map { it.address }.filter { savedSpeaker(it) != null }
+            // The speaker just asked for wins; otherwise keep the one already in use.
+            val address = connected.find { it == requestedAddress } ?: connectedAddress ?: connected.firstOrNull()
+            if (address != null && address != connectedAddress) onAudioConnected(address)
         } catch (e: SecurityException) {
             Log.w("TuningService", "Bluetooth permission was taken away", e)
-            stopSelf()
+            finish()
         }
     }
 
@@ -133,7 +149,11 @@ class TuningService : LifecycleService() {
         if (address != connectedAddress) return
         connectedAddress = null
         app.sessions.stop()
-        stopSelf()
+        finish()
+    }
+
+    private fun onBluetoothLost() {
+        connectedAddress?.let(::onAudioDisconnected)
     }
 
     private fun savedSpeaker(address: String?): Speaker? =
@@ -148,7 +168,7 @@ class TuningService : LifecycleService() {
         }
     }
 
-    private fun showNotification(speaker: Speaker) {
+    private fun showNotification(speaker: Speaker?) {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -157,7 +177,13 @@ class TuningService : LifecycleService() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.on_for_speaker, speaker.product.label))
+            .setContentTitle(
+                if (speaker == null) {
+                    getString(R.string.looking_for_speaker)
+                } else {
+                    getString(R.string.on_for_speaker, speaker.product.label)
+                },
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .build()

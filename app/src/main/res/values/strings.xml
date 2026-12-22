@@ -2,6 +2,7 @@
     <string name="app_name">sing-a-song</string>
     <string name="channel_name">Speaker tuning</string>
     <string name="on_for_speaker">On for %1$s</string>
+    <string name="looking_for_speaker">Looking for your speaker</string>
     <string name="unknown_player">Unknown player</string>
 
     <string name="setup_title">Which JBL do you have?</string>
@@ -18,7 +19,7 @@
     <string name="status_active">Tuning %1$s</string>
     <string name="status_blocked">Can\'t tune %1$s. Another equalizer or this phone may be blocking it.</string>
 
-    <string name="equalizer_hint">Drag a strip up or down</string>
+    <string name="equalizer_hint">Drag a white bar up or down</string>
     <string name="band_reading">%1$d Hz at %2$s</string>
     <string name="band_label">%1$d hertz</string>
     <string name="bass">Bass</string>

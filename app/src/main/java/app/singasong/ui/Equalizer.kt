@@ -2,9 +2,10 @@ package app.singasong.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,6 +30,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -46,9 +48,11 @@ import app.singasong.tuning.MAX_GAIN_DB
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.curve
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val FADER_HEIGHT = 232.dp
+private val GRAB_DISTANCE = 28.dp
 private const val THREADS = 40 // one woven thread for every half decibel from -10 to +10
 
 fun snapDb(value: Float): Float = ((value * 2).roundToInt() / 2f).coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
@@ -102,7 +106,6 @@ private fun Fader(hz: Int, gain: Float, heard: Float, onGain: (Float) -> Unit) {
     val currentGain by rememberUpdatedState(gain)
     val currentOnGain by rememberUpdatedState(onGain)
     val dbPerPixel = 2 * MAX_GAIN_DB / with(LocalDensity.current) { FADER_HEIGHT.toPx() }
-    var dragged by remember { mutableFloatStateOf(0f) }
     fun set(value: Float) {
         val snapped = snapDb(value)
         if (snapped != currentGain) currentOnGain(snapped)
@@ -111,14 +114,27 @@ private fun Fader(hz: Int, gain: Float, heard: Float, onGain: (Float) -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(FADER_HEIGHT)
-            .draggable(
-                rememberDraggableState { pixels ->
-                    dragged = (dragged - pixels * dbPerPixel).coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
-                    set(dragged)
-                },
-                Orientation.Vertical,
-                onDragStarted = { dragged = currentGain },
-            )
+            .pointerInput(dbPerPixel) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val barY = (MAX_GAIN_DB - currentGain) / dbPerPixel
+                    // Only the bar can be dragged, so swiping elsewhere scrolls the page.
+                    if (abs(down.position.y - barY) > GRAB_DISTANCE.toPx()) return@awaitEachGesture
+                    var dragged = currentGain
+                    fun move(pixels: Float) {
+                        dragged = (dragged - pixels * dbPerPixel).coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
+                        set(dragged)
+                    }
+                    val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        move(over)
+                    } ?: return@awaitEachGesture
+                    verticalDrag(start.id) {
+                        move(it.positionChange().y)
+                        it.consume()
+                    }
+                }
+            }
             .semantics {
                 contentDescription = label
                 stateDescription = formatDb(gain)

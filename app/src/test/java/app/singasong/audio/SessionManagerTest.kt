@@ -13,8 +13,10 @@ class FakeEffect : SessionEffect {
     var preamp: Float? = null
     var released = false
     override var hasControl = true
+    override val isActive get() = hasControl && curve != null
     override var onControlChanged: () -> Unit = {}
     override fun apply(curve: List<Float>, preampDb: Float) {
+        if (!hasControl) throw UnsupportedOperationException() // as Android does
         this.curve = curve
         preamp = preampDb
     }
@@ -85,6 +87,28 @@ class SessionManagerTest {
         created.single().setControl(true)
         assertEquals(TuningStatus.Active(setOf("music")), status)
         assertEquals(tuning.curve(), created.single().curve)
+    }
+
+    @Test fun changingTuningWhileBlockedStillRecovers() {
+        val next = Tuning(tone = Tone(treble = 3f))
+        manager.start(tuning)
+        manager.open(7, "music")
+        created.single().setControl(false)
+        manager.update(next)
+        assertEquals(TuningStatus.Blocked("music"), status)
+        created.single().setControl(true)
+        assertEquals(TuningStatus.Active(setOf("music")), status)
+        assertEquals(next.curve(), created.single().curve)
+    }
+
+    @Test fun retryTunesAPlayerThatFailedBefore() {
+        var allowed = false
+        val manager = SessionManager { if (allowed) FakeEffect() else throw UnsupportedOperationException() }
+        manager.start(tuning)
+        manager.open(7, "music")
+        allowed = true
+        manager.retry()
+        assertEquals(TuningStatus.Active(setOf("music")), manager.status.value)
     }
 
     @Test fun creationFailureIsReported() {
