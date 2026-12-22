@@ -1,1 +1,46 @@
-# JBL-sing-a-song
+# sing-a-song
+
+An unofficial Android app for fine-tuning the sound of JBL products. It is built
+around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
+
+## What it does
+
+- Ten-band equalizer, plus Bass, Vocals and Treble sliders
+- Several sound profiles for each speaker
+- Applies the active profile when your speaker connects
+- Lowers the overall level when you boost a range, to avoid distortion
+
+## Limits
+
+- Needs Android 9 or newer.
+- It adjusts sound on the phone, before it reaches the speaker. It does not change
+  settings stored on the speaker, such as PartyBoost or firmware.
+- It works with music players that tell Android when they start playing. Some
+  players and phones don't, and another equalizer app can take over. The app shows
+  whether tuning is active.
+
+## Build it
+
+Needs JDK 17 or newer and the Android SDK, with `ANDROID_HOME` set.
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The app is written to `app/build/outputs/apk/debug/app-debug.apk`. The tests also
+draw each screen to `app/build/screens`.
+
+## Check it on a real speaker
+
+Automated tests cannot hear the result, so check these on a phone:
+
+1. Link the Xtreme 3 on the first screen.
+2. With the speaker connected, start a song. The app should say it is tuning that player.
+3. Move Bass to one end, then the other. The sound should change.
+4. Make a second profile and switch between the two while music plays.
+5. Turn the speaker off and on, play a song, and check that tuning returns.
+
+## Licences
+
+The typeface is Familjen Grotesk, under the SIL Open Font License
+(`licenses/FamiljenGrotesk-OFL.txt`).
