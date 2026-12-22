@@ -1,0 +1,89 @@
+package app.singasong.audio
+
+import app.singasong.tuning.Tuning
+import app.singasong.tuning.curve
+import app.singasong.tuning.preampDb
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+sealed interface TuningStatus {
+    data object SpeakerNotConnected : TuningStatus
+    data object WaitingForPlayer : TuningStatus
+    data class Active(val players: Set<String>) : TuningStatus
+    data class Blocked(val player: String) : TuningStatus
+}
+
+/** Applies the current tuning to every announced player. Use from the main thread only. */
+class SessionManager(private val createEffect: (Int) -> SessionEffect) {
+    private class Session(val player: String, var effect: SessionEffect? = null)
+
+    private val sessions = linkedMapOf<Int, Session>()
+    private var tuning: Tuning? = null // null while the speaker is not connected
+    private val state = MutableStateFlow<TuningStatus>(TuningStatus.SpeakerNotConnected)
+    val status: StateFlow<TuningStatus> = state.asStateFlow()
+
+    fun start(tuning: Tuning) = update(tuning, evenIfStopped = true)
+
+    fun update(tuning: Tuning) = update(tuning, evenIfStopped = false)
+
+    private fun update(next: Tuning, evenIfStopped: Boolean) {
+        if (tuning == null && !evenIfStopped) return
+        tuning = next
+        sessions.forEach { (id, session) -> tune(id, session) }
+        refreshStatus()
+    }
+
+    fun open(sessionId: Int, player: String) {
+        if (sessionId <= 0) return // session 0 is the whole phone's output
+        close(sessionId)
+        val session = Session(player)
+        sessions[sessionId] = session
+        tune(sessionId, session)
+        refreshStatus()
+    }
+
+    fun close(sessionId: Int) {
+        sessions.remove(sessionId)?.effect?.release()
+        refreshStatus()
+    }
+
+    fun stop() {
+        sessions.values.forEach { it.effect?.release() }
+        sessions.clear()
+        tuning = null
+        refreshStatus()
+    }
+
+    /** Phones without support, and players that have gone away, fail with runtime exceptions. */
+    private fun tune(id: Int, session: Session) {
+        val curve = tuning?.curve() ?: return
+        try {
+            val effect = session.effect ?: createEffect(id).also { created ->
+                session.effect = created
+                created.onControlChanged = { onControlChanged(id, session) }
+            }
+            effect.apply(curve, preampDb(curve))
+        } catch (_: RuntimeException) {
+            session.effect?.release()
+            session.effect = null
+        }
+    }
+
+    private fun onControlChanged(id: Int, session: Session) {
+        if (sessions[id] !== session) return
+        // Another app may have changed the sound while it was in control.
+        if (session.effect?.hasControl == true) tune(id, session)
+        refreshStatus()
+    }
+
+    private fun refreshStatus() {
+        val tuned = sessions.values.filter { it.effect?.hasControl == true }.map { it.player }.toSet()
+        state.value = when {
+            tuning == null -> TuningStatus.SpeakerNotConnected
+            tuned.isNotEmpty() -> TuningStatus.Active(tuned)
+            sessions.isNotEmpty() -> TuningStatus.Blocked(sessions.values.last().player)
+            else -> TuningStatus.WaitingForPlayer
+        }
+    }
+}
