@@ -72,8 +72,11 @@ class SessionManager(private val createEffect: (Int) -> SessionEffect) {
     }
 
     fun stop() {
-        sessions.values.forEach { it.effect?.release() }
-        sessions.clear()
+        // Remember the players: one left open won't announce itself again when the speaker returns.
+        sessions.values.forEach {
+            it.effect?.release()
+            it.effect = null
+        }
         tuning = null
         soundElsewhere = false
         refreshStatus()

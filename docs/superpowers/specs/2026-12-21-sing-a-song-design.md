@@ -1,4 +1,4 @@
-# sing-a-song: design
+# Sing a song: design
 
 ## Intent
 An unofficial Android app for customizing and fine-tuning the sound of JBL
@@ -39,7 +39,7 @@ owner), and changing settings stored on the speaker itself
 2. **Send commands to the speaker.** Goes deeper, but needs each model's private
    Bluetooth commands worked out and can break with firmware updates.
 
-The owner accepted approach 1 as proposed, and decided the name (sing-a-song),
+The owner accepted approach 1 as proposed, and decided the name (now "Sing a song", first sing-a-song),
 the platform (Android only for now) and the first product (Xtreme 3).
 
 ## Left to the builder

@@ -18,7 +18,6 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
-import android.media.audiofx.AudioEffect
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -64,15 +63,6 @@ class TuningService : LifecycleService() {
                 BluetoothAdapter.ACTION_STATE_CHANGED -> when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                     BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> onBluetoothLost()
                 }
-                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
-                    app.sessions.open(
-                        intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0),
-                        playerName(intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)),
-                    )
-                    checkOutput()
-                }
-                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION ->
-                    app.sessions.close(intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0))
             }
         }
     }
@@ -104,10 +94,7 @@ class TuningService : LifecycleService() {
         val filter = IntentFilter().apply {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-            addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         }
-        // Exported because music players are other apps.
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         val audio = getSystemService(AudioManager::class.java)
         audio.registerAudioDeviceCallback(outputDevices, null)
@@ -221,15 +208,6 @@ class TuningService : LifecycleService() {
 
     private fun savedSpeaker(address: String?): Speaker? =
         app.store.data.value.speakers.find { it.address == address }
-
-    private fun playerName(packageName: String?): String {
-        if (packageName == null) return getString(R.string.unknown_player)
-        return try {
-            packageManager.getApplicationInfo(packageName, 0).loadLabel(packageManager).toString()
-        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
-            packageName
-        }
-    }
 
     private fun showNotification(speaker: Speaker?) {
         getSystemService(NotificationManager::class.java).createNotificationChannel(

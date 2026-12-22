@@ -70,7 +70,8 @@ class TuneScreenTest {
         mapOf(
             TuningStatus.SpeakerNotConnected to "Connect your speaker to start tuning.",
             TuningStatus.WaitingForPlayer to
-                "Speaker connected. Play or restart a song. If nothing changes, that player may not allow tuning.",
+                "Speaker connected. Now open your music app and play a song. If it was already open, " +
+                "close it completely and open it again. Some music apps can't be tuned.",
             TuningStatus.SoundElsewhere to "Sound is going to another device, so tuning is paused.",
             TuningStatus.Active(setOf("Spotify", "VLC")) to "Tuning Spotify, VLC",
             TuningStatus.Blocked("Spotify") to

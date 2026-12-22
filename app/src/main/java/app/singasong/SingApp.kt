@@ -2,6 +2,7 @@ package app.singasong
 
 import android.app.Application
 import app.singasong.audio.DynamicsEffect
+import app.singasong.audio.PlayerReceiver
 import app.singasong.audio.SessionManager
 import app.singasong.data.ProfileStore
 import java.io.File
@@ -14,4 +15,9 @@ open class SingApp : Application() {
     /** Address of the saved speaker now receiving sound from this phone, if any. */
     val connectedSpeaker = MutableStateFlow<String?>(null)
     open val sessions by lazy { SessionManager(::DynamicsEffect) }
+
+    override fun onCreate() {
+        super.onCreate()
+        PlayerReceiver(sessions).register(this)
+    }
 }

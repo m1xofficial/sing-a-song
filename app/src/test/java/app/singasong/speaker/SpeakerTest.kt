@@ -212,6 +212,24 @@ class SpeakerTest {
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
     }
 
+    @Test fun playerLeftOpenIsTunedAgainWhenTheSpeakerReturns() {
+        val first = startService()
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        playerOpens(7)
+        audioConnection(XTREME, BluetoothProfile.STATE_DISCONNECTED)
+        first.destroy()
+        startService()
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        assertEquals(TuningStatus.Active(setOf("com.example.music")), status)
+    }
+
+    @Test fun playerOpenedBeforeTheSpeakerIsTunedOnceItConnects() {
+        playerOpens(7)
+        startService()
+        audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
+        assertEquals(TuningStatus.Active(setOf("com.example.music")), status)
+    }
+
     @Test fun otherDeviceDisconnectingKeepsTuning() {
         startService()
         audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)

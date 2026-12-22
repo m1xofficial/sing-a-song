@@ -1,4 +1,4 @@
-# sing-a-song
+# Sing a song
 
 An unofficial Android app for fine-tuning the sound of JBL products. It is built
 around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
@@ -19,6 +19,8 @@ around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
 - On Android 13 or newer, tuning pauses while sound goes to another device, such as
   headphones. Older versions can't tell, so those devices get the speaker's tuning too.
 - Tuning adds a very short delay, which may show when watching video.
+- If your music app was already open when you installed, updated or first opened Sing a
+  song, close the music app completely and open it again.
 - It works with music players that tell Android when they start playing. Some
   players and phones don't, and another equalizer app can take over. The app shows
   whether tuning is active.
