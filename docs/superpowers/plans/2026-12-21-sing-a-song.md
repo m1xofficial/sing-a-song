@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An Android app that tunes music playing through a JBL Xtreme 3, by hand or by an "A or B?" listening test.
+**Goal:** An Android app that tunes music playing through a JBL Xtreme 3, with an equalizer and per-speaker profiles.
 
 **Architecture:** Pure Kotlin tuning logic sits apart from Android code. A foreground service runs while the linked speaker is connected, listens for players announcing audio sessions, and attaches a 10-band effect to each. Compose screens edit profiles; the service reacts to profile changes.
 
@@ -18,7 +18,6 @@
 - No JBL logos. Setup shows: `Unofficial app. Not made or endorsed by JBL.`
 - Never show tuning as active unless an effect is enabled and has control.
 - Never attach to audio session 0 (the whole phone's output).
-- Test sounds are generated in code.
 - No emulator is available here: automated tests run on the JVM. Real sound is checked by the owner on their phone and Xtreme 3, and is reported as unverified until then.
 
 ## Review Focus
@@ -34,12 +33,10 @@
 All under `app/src/main/java/app/singasong/`, with tests mirrored in `app/src/test/java/app/singasong/`.
 
 - `tuning/Tuning.kt`: bands, tone sliders, level protection
-- `tuning/ListeningTest.kt`: A/B rounds
 - `data/Models.kt`, `data/ProfileStore.kt`: products, profiles, saving
 - `audio/SessionEffect.kt`, `audio/SessionManager.kt`: effects on players
-- `audio/SongClip.kt`, `audio/ClipPlayer.kt`: generated clip
 - `speaker/SpeakerReceiver.kt`, `speaker/TuningService.kt`: connection handling
-- `ui/SetupScreen.kt`, `ui/TuneScreen.kt`, `ui/SingScreen.kt`, `ui/Theme.kt`, `MainActivity.kt`
+- `ui/SetupScreen.kt`, `ui/TuneScreen.kt`, `ui/Theme.kt`, `MainActivity.kt`
 
 ---
 
@@ -151,9 +148,9 @@ disconnectStops:               A2DP disconnected; status == SpeakerNotConnected
 
 **Files:** Create `ui/Theme.kt`, `ui/SetupScreen.kt`, `ui/TuneScreen.kt`; modify `MainActivity.kt`; tests `ui/SetupScreenTest.kt`, `ui/TuneScreenTest.kt` (Compose on Robolectric).
 
-**Interfaces — Consumes:** `SingApp`, `Product`, `TuningStatus`. **Produces:** stateless `SetupScreen` and `TuneScreen` taking state and callbacks. `TuneScreen` has `onSing: () -> Unit`.
+**Interfaces — Consumes:** `SingApp`, `Product`, `TuningStatus`. **Produces:** stateless `SetupScreen` and `TuneScreen` taking state and callbacks.
 
-Use the frontend-design skill for the look. Setup: choose product, then choose the paired device, with names containing `Xtreme 3` first. Tune: status line, profile picker (add, delete), three tone sliders, ten band sliders (0.5 dB steps), reset, and `Sing a song`. If the speaker is already connected when the app opens, start the service.
+Use the frontend-design skill for the look. Setup: choose product, then choose the paired device, with names containing `Xtreme 3` first. Tune: status line, profile picker (add, delete), three tone sliders, ten band sliders (0.5 dB steps), and reset. If the speaker is already connected when the app opens, start the service.
 
 Status copy:
 - not connected: `Connect your speaker to start tuning.`
@@ -177,30 +174,9 @@ slidersHaveSpokenLabels:       each of the 13 sliders has a content description
 - [ ] **Step 3:** Render both screens to images on the JVM and inspect them at normal and 200% text size, light and dark.
 - [ ] **Step 4:** Commit `Add setup and tuning screens`.
 
-### Task 6: "Sing a song" and installable app
+### Task 6: README and installable app
 
-**Files:** Create `tuning/ListeningTest.kt`, `audio/SongClip.kt`, `audio/ClipPlayer.kt`, `ui/SingScreen.kt`; modify `MainActivity.kt`, `README.md`; tests `tuning/ListeningTestTest.kt`, `audio/SongClipTest.kt`, `ui/SingScreenTest.kt`.
+**Files:** Modify `README.md`.
 
-**Interfaces — Consumes:** `Tone`, `preampDb`, `DynamicsEffect`, `ProfileStore.addProfile`. **Produces:**
-- `enum class Pick { A, B, SAME }`
-- `class ListeningTest(random: Random)` with `val round: Int`, `val total = 6`, `val a: Tone`, `val b: Tone`, `val result: Tone?`, `fun pick(p: Pick)`
-- `fun songClip(sampleRate: Int = 44100): ShortArray`
-
-Rounds: bass 4, vocals 3, treble 4, bass 2, vocals 1.5, treble 2 dB. One option adds the step to the current tone and the other subtracts it, in random order; `SAME` keeps the current tone. The clip is six seconds of a synthesized traditional melody with bass, a voice-like lead and hi-hat. Both options play at the lower of their two preamp levels, so loudness does not bias the choice. The clip uses its own audio session.
-
-- [ ] **Step 1:** Write failing tests:
-
-```kotlin
-alwaysPickingMoreBass:  bass picks upward, SAME elsewhere; result == Tone(bass = 6f)
-allSameStaysFlat:       result == Tone()
-resultOnlyAfterSix:     null after 5 picks, non-null after 6
-extraPickIsIgnored:     seventh pick leaves result unchanged
-clipIsSixSecondsUnclipped: size == 264600 && peak in 10000..32000
-finishingSavesProfile:  Save adds and activates a profile named "My song"
-leavingStopsClip:       the player is released when the screen closes
-```
-
-- [ ] **Step 2:** Run the tests; expect failure. Implement; rerun; expect PASS.
-- [ ] **Step 3:** Render and inspect the screen as in Task 5.
-- [ ] **Step 4:** Write the README: what the app does, its limits, build steps, and this real-speaker checklist: link the Xtreme 3, hear a bass change in a player, switch profiles, disconnect and reconnect, finish "Sing a song".
-- [ ] **Step 5:** Run `./gradlew testDebugUnitTest lintDebug assembleDebug`; expect BUILD SUCCESSFUL. Commit `Add sing-a-song listening test`, push, and send the owner the debug APK with the checklist.
+- [ ] **Step 1:** Write the README: what the app does, its limits, build steps, and this real-speaker checklist: link the Xtreme 3, hear a bass change in a player, switch profiles, disconnect and reconnect.
+- [ ] **Step 2:** Run `./gradlew testDebugUnitTest lintDebug assembleDebug`; expect BUILD SUCCESSFUL. Commit, push, and send the owner the debug APK with the checklist.
