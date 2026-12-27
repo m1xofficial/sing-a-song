@@ -50,8 +50,9 @@ class ProfileStore(private val file: File) {
         return profile.id
     }
 
-    fun updateTuning(address: String, id: String, tuning: Tuning) = changeSpeaker(address) { speaker ->
-        speaker.copy(profiles = speaker.profiles.map { if (it.id == id) it.copy(tuning = tuning) else it })
+    /** [edit] gets the newest tuning, so that two sliders moved at once don't undo each other. */
+    fun updateTuning(address: String, id: String, edit: (Tuning) -> Tuning) = changeSpeaker(address) { speaker ->
+        speaker.copy(profiles = speaker.profiles.map { if (it.id == id) it.copy(tuning = edit(it.tuning)) else it })
     }
 
     fun activate(address: String, id: String) = changeSpeaker(address) { speaker ->

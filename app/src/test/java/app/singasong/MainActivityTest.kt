@@ -5,20 +5,25 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.data.Product
 import app.singasong.tuning.Tuning
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,5 +95,63 @@ class MainActivityTest {
             compose.waitForIdle()
         }
         assertEquals(4f, app.store.data.value.speakers.single().activeProfile.tuning.tone.bass, 0.001f)
+    }
+
+    private fun center(label: String) =
+        compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.center
+
+    private fun openTuning(test: () -> Unit) {
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+        app.store.addSpeaker(Product.XTREME_3, XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use { test() }
+    }
+
+    private val savedTuning get() = app.store.data.value.speakers.single().activeProfile.tuning
+
+    /** Drags a band and a tone slider with two fingers, noting the saved values after every step. */
+    private fun dragTogether(tone: String, steps: Int, bandStep: Float, toneStep: Float): List<Tuning> {
+        val band = center("1000 hertz")
+        val slider = center(tone)
+        val seen = mutableListOf<Tuning>()
+        compose.onRoot().performTouchInput {
+            down(0, band)
+            down(1, slider)
+        }
+        repeat(steps) { step ->
+            compose.onRoot().performTouchInput {
+                updatePointerTo(0, band - Offset(0f, bandStep * (step + 1)))
+                updatePointerTo(1, slider + Offset(toneStep * (step + 1), 0f))
+                move()
+            }
+            seen += savedTuning
+        }
+        compose.onRoot().performTouchInput {
+            up(0)
+            up(1)
+        }
+        return seen
+    }
+
+    @Config(qualifiers = "w400dp-h1000dp")
+    @Test fun movingABandAndVocalsTogetherNeverJumpsBack() = openTuning {
+        // Big steps, so that both change in the same moment.
+        val seen = dragTogether("Vocals", steps = 6, bandStep = 14f, toneStep = 14f)
+        val bands = seen.map { it.bands[5] }
+        val vocals = seen.map { it.tone.vocals }
+        assertTrue("bands $bands vocals $vocals", bands == bands.sorted() && vocals == vocals.sorted())
+        assertTrue("bands $bands vocals $vocals", bands.last() >= 4f && vocals.last() >= 3f)
+    }
+
+    @Config(qualifiers = "w400dp-h1000dp")
+    @Test fun movingABandThenVocalsKeepsBoth() = openTuning {
+        val band = center("1000 hertz")
+        val vocals = center("Vocals")
+        compose.onRoot().performTouchInput {
+            swipe(band, band - Offset(0f, 80f))
+            swipe(vocals, vocals + Offset(80f, 0f))
+        }
+        compose.waitForIdle()
+        assertTrue("band ${savedTuning.bands[5]}", savedTuning.bands[5] >= 4f)
+        assertTrue("vocals ${savedTuning.tone.vocals}", savedTuning.tone.vocals >= 3f)
     }
 }

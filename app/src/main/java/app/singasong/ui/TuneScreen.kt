@@ -43,7 +43,7 @@ import app.singasong.tuning.Tuning
 fun TuneScreen(
     speaker: Speaker,
     status: TuningStatus,
-    onTuning: (Tuning) -> Unit,
+    onTuning: ((Tuning) -> Tuning) -> Unit,
     onActivate: (String) -> Unit,
     onAdd: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -82,17 +82,23 @@ fun TuneScreen(
             Equalizer(
                 tuning,
                 onBand = { band, gain ->
-                    onTuning(tuning.copy(bands = tuning.bands.mapIndexed { i, old -> if (i == band) gain else old }))
+                    onTuning { now -> now.copy(bands = now.bands.mapIndexed { i, old -> if (i == band) gain else old }) }
                 },
             )
             Column(side.padding(top = 20.dp)) {
-                ToneSlider(R.string.bass, tone.bass) { onTuning(tuning.copy(tone = tone.copy(bass = it))) }
-                ToneSlider(R.string.vocals, tone.vocals) { onTuning(tuning.copy(tone = tone.copy(vocals = it))) }
-                ToneSlider(R.string.treble, tone.treble) { onTuning(tuning.copy(tone = tone.copy(treble = it))) }
+                ToneSlider(R.string.bass, tone.bass) { db ->
+                    onTuning { it.copy(tone = it.tone.copy(bass = db)) }
+                }
+                ToneSlider(R.string.vocals, tone.vocals) { db ->
+                    onTuning { it.copy(tone = it.tone.copy(vocals = db)) }
+                }
+                ToneSlider(R.string.treble, tone.treble) { db ->
+                    onTuning { it.copy(tone = it.tone.copy(treble = db)) }
+                }
             }
             FlowRow(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 TextButton({ naming = true }) { Text(stringResource(R.string.new_profile)) }
-                TextButton({ onTuning(Tuning()) }, enabled = tuning != Tuning()) {
+                TextButton({ onTuning { Tuning() } }, enabled = tuning != Tuning()) {
                     Text(stringResource(R.string.reset))
                 }
                 if (speaker.profiles.size > 1) {
@@ -166,7 +172,7 @@ private fun ToneSlider(label: Int, value: Float, onValue: (Float) -> Unit) {
     }
     Slider(
         value,
-        onValueChange = { snapDb(it).let { db -> if (db != value) onValue(db) } },
+        onValueChange = { onValue(snapDb(it)) },
         Modifier.semantics {
             contentDescription = name
             stateDescription = formatDb(value)

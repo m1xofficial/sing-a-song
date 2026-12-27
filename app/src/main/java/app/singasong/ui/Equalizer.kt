@@ -106,10 +106,7 @@ private fun Fader(hz: Int, gain: Float, heard: Float, onGain: (Float) -> Unit) {
     val currentGain by rememberUpdatedState(gain)
     val currentOnGain by rememberUpdatedState(onGain)
     val dbPerPixel = 2 * MAX_GAIN_DB / with(LocalDensity.current) { FADER_HEIGHT.toPx() }
-    fun set(value: Float) {
-        val snapped = snapDb(value)
-        if (snapped != currentGain) currentOnGain(snapped)
-    }
+    fun set(value: Float) = currentOnGain(snapDb(value))
     Canvas(
         Modifier
             .fillMaxWidth()

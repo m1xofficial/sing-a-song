@@ -48,9 +48,9 @@ class TuneScreenTest {
         TuneScreen(
             speaker = speaker,
             status = status,
-            onTuning = { next ->
+            onTuning = { edit ->
                 speaker = speaker.copy(
-                    profiles = speaker.profiles.map { if (it.id == speaker.activeId) it.copy(tuning = next) else it },
+                    profiles = speaker.profiles.map { if (it.id == speaker.activeId) it.copy(tuning = edit(it.tuning)) else it },
                 )
             },
             onActivate = { speaker = speaker.copy(activeId = it) },

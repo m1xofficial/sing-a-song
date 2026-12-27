@@ -58,7 +58,7 @@ class ProfileStoreTest {
         val everyday = speaker.activeId
         val outdoors = store.addProfile(ADDRESS, "Outdoors", Tuning())
         val louderBass = Tuning(tone = Tone(bass = 5f))
-        store.updateTuning(ADDRESS, outdoors, louderBass)
+        store.updateTuning(ADDRESS, outdoors) { louderBass }
         assertEquals(Tuning(), speaker.profiles.single { it.id == everyday }.tuning)
         assertEquals(louderBass, speaker.profiles.single { it.id == outdoors }.tuning)
     }
