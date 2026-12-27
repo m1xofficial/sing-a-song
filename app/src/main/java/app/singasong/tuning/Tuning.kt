@@ -20,9 +20,14 @@ data class Tuning(val bands: List<Float> = List(BAND_HZ.size) { 0f }, val tone: 
 
 /** The gain in dB actually applied to each band: its own setting plus the tone sliders. */
 fun Tuning.curve(): List<Float> = bands.mapIndexed { i, gain ->
-    (gain + tone.bass * BASS[i] + tone.vocals * VOCALS[i] + tone.treble * TREBLE[i])
-        .coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
+    (gain + tone.gainAt(i)).coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
 }
+
+/** Changes one band so that, together with the tone sliders, it comes out at [db]. */
+fun Tuning.withBandAt(band: Int, db: Float): Tuning =
+    copy(bands = bands.mapIndexed { i, old -> if (i == band) db - tone.gainAt(i) else old })
+
+private fun Tone.gainAt(band: Int): Float = bass * BASS[band] + vocals * VOCALS[band] + treble * TREBLE[band]
 
 /** Lowers the overall level by the part of the largest boost that the limiter should not have to absorb. */
 fun preampDb(curve: List<Float>): Float = -((curve.maxOrNull() ?: 0f) - FREE_BOOST_DB).coerceAtLeast(0f)

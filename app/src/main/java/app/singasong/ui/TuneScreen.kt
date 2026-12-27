@@ -38,6 +38,7 @@ import app.singasong.audio.TuningStatus
 import app.singasong.data.Speaker
 import app.singasong.tuning.MAX_GAIN_DB
 import app.singasong.tuning.Tuning
+import app.singasong.tuning.withBandAt
 
 @Composable
 fun TuneScreen(
@@ -82,7 +83,7 @@ fun TuneScreen(
             Equalizer(
                 tuning,
                 onBand = { band, gain ->
-                    onTuning { now -> now.copy(bands = now.bands.mapIndexed { i, old -> if (i == band) gain else old }) }
+                    onTuning { it.withBandAt(band, gain) }
                 },
             )
             Column(side.padding(top = 20.dp)) {

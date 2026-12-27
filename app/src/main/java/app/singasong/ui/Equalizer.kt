@@ -58,9 +58,9 @@ private const val THREADS = 40 // one woven thread for every half decibel from -
 fun snapDb(value: Float): Float = ((value * 2).roundToInt() / 2f).coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB)
 
 fun formatDb(value: Float): String =
-    if (value == 0f) "0 dB" else String.format(Locale.getDefault(), "%+.1f dB", value)
+    if (abs(value) < .05f) "0 dB" else String.format(Locale.getDefault(), "%+.1f dB", value)
 
-/** Ten strips of speaker cloth. Lit threads show what is heard; the bar shows the band's own setting. */
+/** Ten strips of speaker cloth. Each bar shows what is heard: the band together with the tone sliders. */
 @Composable
 fun Equalizer(tuning: Tuning, onBand: (Int, Float) -> Unit, modifier: Modifier = Modifier) {
     var touched by remember { mutableIntStateOf(-1) }
@@ -70,7 +70,7 @@ fun Equalizer(tuning: Tuning, onBand: (Int, Float) -> Unit, modifier: Modifier =
             if (touched < 0) {
                 stringResource(R.string.equalizer_hint)
             } else {
-                stringResource(R.string.band_reading, BAND_HZ[touched], formatDb(tuning.bands[touched]))
+                stringResource(R.string.band_reading, BAND_HZ[touched], formatDb(heard[touched]))
             },
             Modifier.padding(horizontal = 24.dp),
             color = Color.White,
@@ -82,7 +82,7 @@ fun Equalizer(tuning: Tuning, onBand: (Int, Float) -> Unit, modifier: Modifier =
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 BAND_HZ.forEachIndexed { i, hz ->
                     Column(Modifier.width(stripWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Fader(hz, tuning.bands[i], heard[i]) {
+                        Fader(hz, heard[i]) {
                             touched = i
                             onBand(i, it)
                         }
@@ -101,7 +101,7 @@ fun Equalizer(tuning: Tuning, onBand: (Int, Float) -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun Fader(hz: Int, gain: Float, heard: Float, onGain: (Float) -> Unit) {
+private fun Fader(hz: Int, gain: Float, onGain: (Float) -> Unit) {
     val label = stringResource(R.string.band_label, hz)
     val currentGain by rememberUpdatedState(gain)
     val currentOnGain by rememberUpdatedState(onGain)
@@ -143,7 +143,7 @@ private fun Fader(hz: Int, gain: Float, heard: Float, onGain: (Float) -> Unit) {
         val pitch = size.height / THREADS
         repeat(THREADS) { row ->
             val db = MAX_GAIN_DB - (row + .5f) * 2 * MAX_GAIN_DB / THREADS
-            val lit = if (db > 0) db < heard else db > heard
+            val lit = if (db > 0) db < gain else db > gain
             // Alternate rows lean the other way, like a woven grille.
             val lean = if (row % 2 == 0) pitch * .3f else -pitch * .3f
             val y = (row + .5f) * pitch

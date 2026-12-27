@@ -52,7 +52,7 @@ class ScreenImagesTest {
             Product.XTREME_3, "a",
             listOf(
                 Profile("1", "Everyday", Tuning()),
-                Profile("2", "Outdoors", Tuning(listOf(0f, 1f, 2f, 0f, -2f, -1f, 0f, 2f, 3f, 1.5f), Tone(4f, 1f, 2f))),
+                Profile("2", "Outdoors", Tuning(List(10) { if (it == 6) 3.5f else 0f }, Tone(bass = 1.5f, vocals = 2f))),
             ),
             "2",
         ),

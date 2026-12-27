@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.data.Product
 import app.singasong.tuning.Tuning
+import app.singasong.tuning.curve
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -136,7 +137,7 @@ class MainActivityTest {
     @Test fun movingABandAndVocalsTogetherNeverJumpsBack() = openTuning {
         // Big steps, so that both change in the same moment.
         val seen = dragTogether("Vocals", steps = 6, bandStep = 14f, toneStep = 14f)
-        val bands = seen.map { it.bands[5] }
+        val bands = seen.map { it.curve()[5] }
         val vocals = seen.map { it.tone.vocals }
         assertTrue("bands $bands vocals $vocals", bands == bands.sorted() && vocals == vocals.sorted())
         assertTrue("bands $bands vocals $vocals", bands.last() >= 4f && vocals.last() >= 3f)
@@ -151,7 +152,7 @@ class MainActivityTest {
             swipe(vocals, vocals + Offset(80f, 0f))
         }
         compose.waitForIdle()
-        assertTrue("band ${savedTuning.bands[5]}", savedTuning.bands[5] >= 4f)
+        assertTrue("band ${savedTuning.curve()[5]}", savedTuning.curve()[5] >= 4f)
         assertTrue("vocals ${savedTuning.tone.vocals}", savedTuning.tone.vocals >= 3f)
     }
 }

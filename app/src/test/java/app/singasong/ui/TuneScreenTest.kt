@@ -96,6 +96,31 @@ class TuneScreenTest {
         assertEquals(0f, tuning.bands[0], 0.001f)
     }
 
+    private fun barAt(label: String) = compose.onNodeWithContentDescription(label)
+        .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+
+    @Test fun barSitsAtTheEndOfTheYellowWhenVocalsAreRaised() {
+        show()
+        setSlider("2000 hertz", 3.5f)
+        setSlider("Vocals", 2f)
+        compose.waitForIdle()
+        assertEquals(5.5f, barAt("2000 hertz"), 0.001f)
+        assertEquals(1.6f, barAt("1000 hertz"), 0.001f)
+        compose.onNodeWithText("2000 Hz at +5.5 dB").assertExists()
+    }
+
+    @Test fun barGoesWhereItIsPutWhateverTheVocals() {
+        show()
+        setSlider("Vocals", 8f)
+        setSlider("2000 hertz", -10f)
+        compose.waitForIdle()
+        assertEquals(-10f, barAt("2000 hertz"), 0.001f)
+        assertEquals(8f, tuning.tone.vocals, 0.001f)
+        setSlider("1000 hertz", 0f)
+        compose.waitForIdle()
+        compose.onNodeWithText("1000 Hz at 0 dB").assertExists()
+    }
+
     @Test fun draggingABandUpBoostsIt() {
         show()
         compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput {
