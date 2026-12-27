@@ -1,19 +1,22 @@
 # Sing a song
 
-An unofficial Android app for fine-tuning the sound of JBL products. It is built
-around the JBL Xtreme 3 first. It is not made or endorsed by JBL.
+An Android app for fine-tuning the sound of Bluetooth speakers, headphones, earbuds and
+car stereos of any brand. It is tested on a JBL Xtreme 3. It is independent, and not made
+or endorsed by any audio brand.
 
 ## What it does
 
 - Ten-band equalizer, plus Bass, Vocals and Treble sliders
-- Several sound profiles for each speaker
-- Applies the active profile when your speaker connects
+- Several sound profiles for each device
+- Applies the active profile when your device connects
 - Boosts up to 4 dB are really louder; beyond that the rest is turned down instead.
   A limiter holds back the loudest peaks to avoid distortion
 
 ## Limits
 
 - Needs Android 9 or newer.
+- Works over regular Bluetooth audio. Wired and USB headphones, the phone's own speaker,
+  and devices connected with Bluetooth LE Audio aren't supported yet.
 - It adjusts sound on the phone, before it reaches the speaker. It does not change
   settings stored on the speaker, such as PartyBoost or firmware.
 - On Android 13 or newer, tuning pauses while sound goes to another device, such as

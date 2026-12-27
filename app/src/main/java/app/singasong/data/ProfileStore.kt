@@ -13,21 +13,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 
+/** What versions up to 0.7 saved instead of a name. */
+private val OLD_PRODUCTS = mapOf("XTREME_3" to "JBL Xtreme 3", "OTHER" to "JBL product")
+
 /** Keeps speakers and profiles in one small JSON file, written after every change. */
 class ProfileStore(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true }
     private val state = MutableStateFlow(load())
     val data: StateFlow<AppData> = state.asStateFlow()
 
-    fun addSpeaker(product: Product, address: String) = change { data ->
+    fun addSpeaker(name: String, address: String) = change { data ->
         if (data.speakers.any { it.address == address }) {
             data.copy(
-                speakers = data.speakers.map { if (it.address == address) it.copy(product = product) else it },
+                speakers = data.speakers.map { if (it.address == address) it.copy(name = name) else it },
                 selected = address,
             )
         } else {
             val everyday = newProfile("Everyday", Tuning())
-            val speaker = Speaker(product, address, listOf(everyday), everyday.id)
+            val speaker = Speaker(name, address, listOf(everyday), everyday.id)
             data.copy(speakers = data.speakers + speaker, selected = address)
         }
     }
@@ -96,13 +99,16 @@ class ProfileStore(private val file: File) {
     private fun load(): AppData {
         if (!file.exists()) return AppData()
         return try {
-            json.decodeFromString<AppData>(file.readText()).also(::check)
+            json.decodeFromString<AppData>(file.readText()).also(::check).let(::renameOldProducts)
         } catch (_: IllegalArgumentException) { // includes malformed JSON
             setAside()
         } catch (_: IOException) {
             setAside()
         }
     }
+
+    private fun renameOldProducts(data: AppData) =
+        data.copy(speakers = data.speakers.map { it.copy(name = OLD_PRODUCTS[it.name] ?: it.name) })
 
     private fun check(data: AppData) = data.speakers.forEach { speaker ->
         require(speaker.profiles.any { it.id == speaker.activeId })

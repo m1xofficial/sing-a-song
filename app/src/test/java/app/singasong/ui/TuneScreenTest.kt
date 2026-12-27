@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.audio.TuningStatus
-import app.singasong.data.Product
 import app.singasong.data.Profile
 import app.singasong.data.Speaker
 import app.singasong.tuning.Tone
@@ -41,7 +40,7 @@ class TuneScreenTest {
     private val everyday = Profile("1", "Everyday", Tuning())
     private val outdoors = Profile("2", "Outdoors", Tuning(tone = Tone(bass = 3f)))
     private var status by mutableStateOf<TuningStatus>(TuningStatus.WaitingForPlayer)
-    private var speaker by mutableStateOf(Speaker(Product.XTREME_3, "a", listOf(everyday, outdoors), "1"))
+    private var speaker by mutableStateOf(Speaker("JBL Xtreme 3", "a", listOf(everyday, outdoors), "1"))
     private var added: String? = null
     private var removed = 0
     private var deleted: String? = null
@@ -76,9 +75,9 @@ class TuneScreenTest {
     @Test fun eachStatusShowsItsCopy() {
         show()
         mapOf(
-            TuningStatus.SpeakerNotConnected to "Connect your speaker to start tuning.",
+            TuningStatus.SpeakerNotConnected to "Connect your device to start tuning.",
             TuningStatus.WaitingForPlayer to
-                "Speaker connected. Now open your music app and play a song. If it was already open, " +
+                "Connected. Now open your music app and play a song. If it was already open, " +
                 "close it completely and open it again. Some music apps can't be tuned.",
             TuningStatus.SoundElsewhere to "Sound is going to another device, so tuning is paused.",
             TuningStatus.Active(setOf("Spotify", "VLC")) to "Tuning Spotify, VLC",
@@ -183,7 +182,7 @@ class TuneScreenTest {
 
     @Test fun removingASpeakerAsksFirst() {
         show()
-        choose("Remove speaker")
+        choose("Remove device")
         assertEquals(0, removed)
         compose.onNodeWithText("Remove JBL Xtreme 3").performClick()
         assertEquals(1, removed)

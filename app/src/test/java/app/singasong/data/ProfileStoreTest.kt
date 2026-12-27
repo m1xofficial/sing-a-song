@@ -25,7 +25,7 @@ class ProfileStoreTest {
     }
 
     @Test fun newSpeakerHasActiveEveryday() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val profile = speaker.profiles.single()
         assertEquals("Everyday", profile.name)
         assertEquals(profile.id, speaker.activeId)
@@ -33,28 +33,28 @@ class ProfileStoreTest {
     }
 
     @Test fun survivesReload() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         store.addProfile(ADDRESS, "Outdoors", Tuning(tone = Tone(bass = 3f)))
         assertEquals(store.data.value, ProfileStore(file).data.value)
         assertEquals(2, ProfileStore(file).data.value.speakers.single().profiles.size)
     }
 
     @Test fun addingSpeakerTwiceKeepsProfiles() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         store.addProfile(ADDRESS, "Outdoors", Tuning())
         val before = speaker.profiles
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         assertEquals(before, speaker.profiles)
     }
 
     @Test fun addedProfileBecomesActive() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val id = store.addProfile(ADDRESS, "Outdoors", Tuning())
         assertEquals(id, speaker.activeId)
     }
 
     @Test fun updateChangesOnlyThatProfile() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val everyday = speaker.activeId
         val outdoors = store.addProfile(ADDRESS, "Outdoors", Tuning())
         val louderBass = Tuning(tone = Tone(bass = 5f))
@@ -64,14 +64,14 @@ class ProfileStoreTest {
     }
 
     @Test fun activatingUnknownProfileIsIgnored() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val before = speaker.activeId
         store.activate(ADDRESS, "missing")
         assertEquals(before, speaker.activeId)
     }
 
     @Test fun deletingActiveActivatesAnother() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val everyday = speaker.activeId
         val outdoors = store.addProfile(ADDRESS, "Outdoors", Tuning())
         assertTrue(store.deleteProfile(ADDRESS, outdoors))
@@ -79,22 +79,33 @@ class ProfileStoreTest {
     }
 
     @Test fun lastProfileCannotBeDeleted() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         assertFalse(store.deleteProfile(ADDRESS, speaker.activeId))
         assertEquals(1, speaker.profiles.size)
     }
 
-    @Test fun relinkingUpdatesTheProduct() {
-        store.addSpeaker(Product.OTHER, ADDRESS)
+    @Test fun relinkingUpdatesTheName() {
+        store.addSpeaker("Headphones", ADDRESS)
         val profiles = speaker.profiles
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
-        assertEquals(Product.XTREME_3, speaker.product)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
+        assertEquals("JBL Xtreme 3", speaker.name)
         assertEquals(profiles, speaker.profiles)
     }
 
+    @Test fun profilesSavedByOlderVersionsCarryOver() {
+        fun old(product: String, address: String) =
+            """{"product":"$product","address":"$address","profiles":[{"id":"1","name":"Everyday",
+            "tuning":{"tone":{"vocals":2.0}}}],"activeId":"1"}"""
+        file.writeText("""{"speakers":[${old("XTREME_3", ADDRESS)},${old("OTHER", "b")}],"selected":"$ADDRESS"}""")
+        val data = ProfileStore(file).data.value
+        assertEquals(listOf("JBL Xtreme 3", "JBL product"), data.speakers.map { it.name })
+        assertEquals(2f, data.speakers.first().activeProfile.tuning.tone.vocals, 0f)
+        assertEquals(ADDRESS, data.selected)
+    }
+
     @Test fun removingSelectedSpeakerSelectsAnother() {
-        store.addSpeaker(Product.OTHER, "other")
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("Headphones", "other")
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         store.removeSpeaker(ADDRESS)
         assertEquals("other", store.data.value.selected)
         store.removeSpeaker("other")
@@ -102,7 +113,7 @@ class ProfileStoreTest {
     }
 
     @Test fun inconsistentFileStartsFresh() {
-        store.addSpeaker(Product.XTREME_3, ADDRESS)
+        store.addSpeaker("JBL Xtreme 3", ADDRESS)
         val good = file.readText()
         val unknownActive = good.replace("\"activeId\":\"", "\"activeId\":\"x")
         val missingBand = good.replaceFirst("\"tuning\":{}", "\"tuning\":{\"bands\":[1.0]}")

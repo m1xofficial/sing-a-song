@@ -13,7 +13,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.TestApp
 import app.singasong.audio.TuningStatus
-import app.singasong.data.Product
 import app.singasong.tuning.Tone
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.curve
@@ -42,7 +41,7 @@ class SpeakerTest {
 
     @Before fun setUp() {
         shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
-        app.store.addSpeaker(Product.XTREME_3, XTREME)
+        app.store.addSpeaker("JBL Xtreme 3", XTREME)
     }
 
     private fun device(address: String): BluetoothDevice =
@@ -94,7 +93,7 @@ class SpeakerTest {
     @Test fun notificationNamesTheSpeakerOnlyOnceConnected() {
         val service = shadowOf(startService().get())
         fun title() = service.lastForegroundNotification.extras.getString("android.title")
-        assertEquals("Looking for your speaker", title())
+        assertEquals("Looking for your device", title())
         audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
         assertEquals("On for JBL Xtreme 3", title())
     }
@@ -153,7 +152,7 @@ class SpeakerTest {
     }
 
     private fun connectBoth(): BluetoothA2dp {
-        app.store.addSpeaker(Product.OTHER, STRANGER)
+        app.store.addSpeaker("Headphones", STRANGER)
         val proxy = Shadow.newInstanceOf(BluetoothA2dp::class.java)
         shadowOf(app.getSystemService(BluetoothManager::class.java).adapter)
             .setProfileProxy(BluetoothProfile.A2DP, proxy)
@@ -171,7 +170,7 @@ class SpeakerTest {
         val service = startService()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(XTREME, app.connectedSpeaker.value)
-        app.store.addSpeaker(Product.OTHER, STRANGER)
+        app.store.addSpeaker("Headphones", STRANGER)
         service.get().onStartCommand(Intent().putExtra(TuningService.EXTRA_ADDRESS, STRANGER), 0, 2)
         assertEquals(STRANGER, app.connectedSpeaker.value)
     }
@@ -186,7 +185,7 @@ class SpeakerTest {
     }
 
     @Test fun connectingSelectsThatSpeaker() {
-        app.store.addSpeaker(Product.OTHER, STRANGER)
+        app.store.addSpeaker("Headphones", STRANGER)
         startService()
         audioConnection(XTREME, BluetoothProfile.STATE_CONNECTED)
         assertEquals(XTREME, app.store.data.value.selected)

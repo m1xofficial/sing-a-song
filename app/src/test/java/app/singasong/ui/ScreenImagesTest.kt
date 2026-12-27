@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.audio.TuningStatus
-import app.singasong.data.Product
 import app.singasong.data.Profile
 import app.singasong.data.Speaker
 import app.singasong.tuning.Tone
@@ -44,12 +43,12 @@ class ScreenImagesTest {
     }
 
     @Composable private fun Setup() = SetupScreen(
-        Bluetooth.READY, listOf(PairedDevice("Car", "1"), PairedDevice("JBL Xtreme 3", "2")), {}, {}, { _, _ -> },
+        Bluetooth.READY, listOf("Car", "JBL Xtreme 3", "Sony WH-1000XM5").map { PairedDevice(it, it) }, {}, {}, {},
     )
 
     @Composable private fun Tune() = TuneScreen(
         Speaker(
-            Product.XTREME_3, "a",
+            "JBL Xtreme 3", "a",
             listOf(
                 Profile("1", "Everyday", Tuning()),
                 Profile("2", "Outdoors", Tuning(List(10) { if (it == 6) 3.5f else 0f }, Tone(bass = 1.5f, vocals = 2f))),

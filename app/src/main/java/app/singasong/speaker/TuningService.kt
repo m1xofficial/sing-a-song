@@ -222,7 +222,7 @@ class TuningService : LifecycleService() {
                 if (speaker == null) {
                     getString(R.string.looking_for_speaker)
                 } else {
-                    getString(R.string.on_for_speaker, speaker.product.label)
+                    getString(R.string.on_for_speaker, speaker.name)
                 },
             )
             .setContentIntent(open)

@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.singasong.audio.TuningStatus
 import app.singasong.speaker.TuningService
 import app.singasong.speaker.hasBluetoothPermission
+import app.singasong.speaker.mayPlayAudio
+import app.singasong.speaker.shownName
 import app.singasong.ui.Bluetooth
 import app.singasong.ui.PairedDevice
 import app.singasong.ui.SetupScreen
@@ -89,8 +91,8 @@ class MainActivity : ComponentActivity() {
                 devices = devices,
                 onAllowBluetooth = { if (bluetooth == Bluetooth.REFUSED) openAppSettings() else requestPermissions() },
                 onOpenBluetoothSettings = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                onLink = { product, address ->
-                    app.store.addSpeaker(product, address)
+                onAdd = { device ->
+                    app.store.addSpeaker(device.name, device.address)
                     changing = false
                     startIfConnected()
                 },
@@ -129,7 +131,9 @@ class MainActivity : ComponentActivity() {
 
     private fun pairedDevices(): List<PairedDevice> = try {
         getSystemService(BluetoothManager::class.java).adapter?.bondedDevices.orEmpty()
-            .map { PairedDevice(it.name ?: it.address, it.address) }
+            .filter { it.mayPlayAudio() }
+            .map { PairedDevice(it.shownName(), it.address) }
+            .sortedBy { it.name.lowercase() }
     } catch (_: SecurityException) {
         emptyList()
     }

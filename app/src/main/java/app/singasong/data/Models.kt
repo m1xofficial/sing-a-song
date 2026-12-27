@@ -1,20 +1,18 @@
 package app.singasong.data
 
 import app.singasong.tuning.Tuning
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-
-enum class Product(val label: String) {
-    XTREME_3("JBL Xtreme 3"),
-    OTHER("Another JBL product"),
-}
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class Profile(val id: String, val name: String, val tuning: Tuning)
 
-/** A paired JBL product, identified by its Bluetooth address, with its own profiles. */
+/** A paired audio device of any brand, identified by its Bluetooth address, with its own profiles. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Speaker(
-    val product: Product,
+    @JsonNames("product") val name: String, // "product" until version 0.7
     val address: String,
     val profiles: List<Profile>,
     val activeId: String,

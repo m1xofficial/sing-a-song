@@ -73,7 +73,7 @@ fun TuneScreen(
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical = 24.dp)) {
             val side = Modifier.padding(horizontal = 24.dp)
             Row(side.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(speaker.product.label, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                Text(speaker.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                 MoreMenu(
                     canDelete = speaker.profiles.size > 1,
                     onReset = { onTuning { Tuning() } },
@@ -135,9 +135,9 @@ fun TuneScreen(
     }
     if (removing) {
         ConfirmDialog(
-            title = stringResource(R.string.remove_title, speaker.product.label),
+            title = stringResource(R.string.remove_title, speaker.name),
             body = stringResource(R.string.remove_body),
-            confirm = stringResource(R.string.remove_named, speaker.product.label),
+            confirm = stringResource(R.string.remove_named, speaker.name),
             onDismiss = { removing = false },
         ) {
             removing = false
