@@ -28,3 +28,8 @@ headphones before sharing a new version:
    the 31 and 62 faders. Then watch a video and check that lips and sound match.
 4. Make a second profile and switch between the two while music plays.
 5. Turn the device off and on, play a song, and check that tuning returns.
+
+## Publish it
+
+On GitHub, open **Releases**, draft a new release with a tag such as `v0.9`, attach the signed `.apk`
+and publish it. The README links to the latest release.

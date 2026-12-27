@@ -25,7 +25,14 @@ equalizer that remembers a separate sound for each of your devices, whatever the
 
 ## Install
 
-There is no ready-made download yet, so for now you [build the app yourself](#build-it-yourself).
+1. On your phone, open the [latest release](https://github.com/m1xofficial/sing-a-song/releases/latest)
+   and download the file ending in `.apk`.
+2. Open the file. If Android asks, allow your browser to install apps.
+3. Tap **Install**.
+
+To update, install the newer version over the old one. Your profiles stay.
+
+You can also [build the app yourself](#build-it-yourself).
 
 ## Get started
 
@@ -65,7 +72,8 @@ You need JDK 17 or newer and the Android SDK, with `ANDROID_HOME` set. In the pr
 ./gradlew assembleDebug
 ```
 
-Then turn on USB debugging on your phone, connect it to the computer and install the app:
+If you have the downloaded version, uninstall it first: the two are signed differently, so one can't
+replace the other, and uninstalling removes your profiles. Then turn on USB debugging on your phone, connect it to the computer and install the app:
 
 ```bash
 adb install app/build/outputs/apk/debug/app-debug.apk
