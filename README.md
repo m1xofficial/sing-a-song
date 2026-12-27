@@ -12,6 +12,7 @@ equalizer that remembers a separate sound for each of your devices, whatever the
 
 - **Ten-band equalizer** from 31 Hz to 16 kHz, plus simple Bass, Vocals and Treble sliders.
 - **Profiles for each device.** Keep one sound for home and another for outdoors, and switch with a tap.
+- **Ready-made sounds.** Start from Bass boost, Party, Clear vocals, Podcast, Bright or Night, then make it yours.
 - **Automatic.** Your sound is applied when a device you've added connects.
 - **Any brand.** Works with Bluetooth speakers, headphones, earbuds and car stereos.
 - **Protects against distortion.** A limiter holds back the loudest peaks when you turn things up.
@@ -41,7 +42,7 @@ You can also [build the app yourself](#build-it-yourself).
 3. Close your music app completely, open it again and play a song. The app should now say, for
    example, "Tuning Spotify".
 4. Drag the faders and sliders until you like what you hear. Changes are saved as you go.
-5. Tap **New** to save another profile. **•••** has reset, delete and changing device.
+5. Tap **New** to add another profile, from a ready-made sound or a copy of your current one. **•••** has reset, delete and changing device.
 
 ## If it isn't working
 

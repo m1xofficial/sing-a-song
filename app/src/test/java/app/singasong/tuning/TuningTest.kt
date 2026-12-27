@@ -29,5 +29,12 @@ class TuningTest {
 
     @Test fun onlyTheBoostAboveFourLowersLevel() = assertEquals(-6f, preampDb(listOf(10f, -3f)), 0.001f)
 
+    @Test fun noPresetTurnsTheMusicDown() = Preset.entries.forEach {
+        assertEquals(it.name, 0f, preampDb(it.tuning.curve()), 0.001f)
+    }
+
+    @Test fun everyPresetSoundsDifferent() =
+        assertEquals(Preset.entries.size + 1, (Preset.entries.map { it.tuning.curve() } + listOf(Tuning().curve())).toSet().size)
+
     @Test fun cutsKeepLevel() = assertEquals(0f, preampDb(listOf(-6f, -3f)), 0.001f)
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +52,7 @@ import app.singasong.R
 import app.singasong.audio.TuningStatus
 import app.singasong.data.PairedDevice
 import app.singasong.data.Speaker
+import app.singasong.tuning.Preset
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.withBandAt
 
@@ -58,7 +62,7 @@ fun TuneScreen(
     status: TuningStatus,
     onTuning: ((Tuning) -> Tuning) -> Unit,
     onActivate: (String) -> Unit,
-    onAdd: (String) -> Unit,
+    onAdd: (String, Tuning) -> Unit,
     onDelete: (String) -> Unit,
     onChangeSpeaker: () -> Unit,
     onRemoveSpeaker: () -> Unit,
@@ -126,9 +130,9 @@ fun TuneScreen(
         }
     }
     if (naming) {
-        NameDialog(onDismiss = { naming = false }) {
+        NewProfileDialog(onDismiss = { naming = false }) { name, preset ->
             naming = false
-            onAdd(it)
+            onAdd(name, preset?.tuning ?: tuning)
         }
     }
     if (deleting) {
@@ -236,26 +240,60 @@ private fun MoreMenu(
     }
 }
 
+/** Asks for a name and what to start from; no preset means the sound in use now. */
 @Composable
-private fun NameDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+private fun NewProfileDialog(onDismiss: () -> Unit, onCreate: (String, Preset?) -> Unit) {
+    var preset by rememberSaveable { mutableStateOf<Preset?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.new_profile_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.new_profile_body))
-                OutlinedTextField(
-                    name,
-                    { name = it.take(40) },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                )
+            NewProfileForm(name, preset) { newName, newPreset ->
+                name = newName
+                preset = newPreset
             }
         },
         confirmButton = {
-            TextButton({ onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
+            TextButton({ onCreate(name.trim(), preset) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.create))
+            }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+@Composable
+internal fun NewProfileForm(name: String, preset: Preset?, onChange: (String, Preset?) -> Unit) {
+    val presetNames = Preset.entries.associateWith { stringResource(it.label) }
+    fun choose(next: Preset?) {
+        val untouched = name.isBlank() || name == presetNames[preset]
+        onChange(if (untouched) presetNames[next].orEmpty() else name, next)
+    }
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(stringResource(R.string.start_from))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Choice(stringResource(R.string.current_sound), selected = preset == null) { choose(null) }
+            presetNames.forEach { (option, label) -> Choice(label, selected = preset == option) { choose(option) } }
+        }
+        Text(stringResource(preset?.about ?: R.string.current_sound_about), Modifier.padding(vertical = 8.dp))
+        OutlinedTextField(
+            name,
+            { onChange(it.take(40), preset) },
+            label = { Text(stringResource(R.string.name)) },
+            singleLine = true,
+        )
+    }
+}
+
+@Composable
+private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) = FilterChip(
+    selected,
+    onSelect,
+    label = { Text(label) },
+    colors = FilterChipDefaults.filterChipColors(
+        labelColor = Desk.White,
+        selectedContainerColor = Desk.White,
+        selectedLabelColor = Desk.Black,
+    ),
+)

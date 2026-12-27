@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
                 status = if (inUse == speaker.address) status else TuningStatus.SpeakerNotConnected,
                 onTuning = { app.store.updateTuning(speaker.address, speaker.activeId, it) },
                 onActivate = { app.store.activate(speaker.address, it) },
-                onAdd = { app.store.addProfile(speaker.address, it, speaker.activeProfile.tuning) },
+                onAdd = { name, tuning -> app.store.addProfile(speaker.address, name, tuning) },
                 onDelete = { app.store.deleteProfile(speaker.address, it) },
                 onChangeSpeaker = { changing = true },
                 onRemoveSpeaker = { app.store.removeSpeaker(speaker.address) },

@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.singasong.audio.TuningStatus
 import app.singasong.data.Profile
 import app.singasong.data.Speaker
+import app.singasong.tuning.Preset
 import app.singasong.tuning.Tone
 import app.singasong.tuning.Tuning
 import org.junit.Assert.assertEquals
@@ -41,7 +42,7 @@ class TuneScreenTest {
     private val outdoors = Profile("2", "Outdoors", Tuning(tone = Tone(bass = 3f)))
     private var status by mutableStateOf<TuningStatus>(TuningStatus.WaitingForPlayer)
     private var speaker by mutableStateOf(Speaker("JBL Xtreme 3", "a", listOf(everyday, outdoors), "1"))
-    private var added: String? = null
+    private var added: Pair<String, Tuning>? = null
     private var removed = 0
     private var deleted: String? = null
     private val tuning get() = speaker.activeProfile.tuning
@@ -56,7 +57,7 @@ class TuneScreenTest {
                 )
             },
             onActivate = { speaker = speaker.copy(activeId = it) },
-            onAdd = { added = it },
+            onAdd = { name, tuning -> added = name to tuning },
             onDelete = { deleted = it },
             onChangeSpeaker = {},
             onRemoveSpeaker = { removed++ },
@@ -169,7 +170,36 @@ class TuneScreenTest {
         compose.onNodeWithText("Create").assertIsNotEnabled()
         compose.onNodeWithText("Name").performTextInput(" Party ")
         compose.onNodeWithText("Create").performClick()
-        assertEquals("Party", added)
+        assertEquals("Party" to everyday.tuning, added)
+    }
+
+    @Test fun presetFillsInItsNameAndSound() {
+        show()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("Bass boost").performScrollTo().performClick()
+        compose.onNodeWithText("Night").performScrollTo().performClick()
+        compose.onNodeWithText("Create").performClick()
+        assertEquals("Night" to Preset.NIGHT.tuning, added)
+    }
+
+    @Test fun typedNameIsKeptWhenChoosingAPreset() {
+        show()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("Name").performScrollTo().performTextInput("Garden")
+        compose.onNodeWithText("Bright").performScrollTo().performClick()
+        compose.onNodeWithText("Create").performClick()
+        assertEquals("Garden" to Preset.BRIGHT.tuning, added)
+    }
+
+    @Test fun goingBackToTheCurrentSoundCopiesIt() {
+        show()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("Podcast").performScrollTo().performClick()
+        compose.onNodeWithText("Current sound").performScrollTo().performClick()
+        compose.onNodeWithText("Create").assertIsNotEnabled()
+        compose.onNodeWithText("Name").performScrollTo().performTextInput("Copy")
+        compose.onNodeWithText("Create").performClick()
+        assertEquals("Copy" to everyday.tuning, added)
     }
 
     @Test fun deletingAsksFirst() {
