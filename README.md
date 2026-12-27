@@ -25,8 +25,8 @@ equalizer that remembers a separate sound for each of your devices, whatever the
 
 ## Install
 
-1. On your phone, open the [latest release](https://github.com/m1xofficial/sing-a-song/releases/latest)
-   and download the file ending in `.apk`.
+1. On your phone, open the [releases page](https://github.com/m1xofficial/sing-a-song/releases)
+   and download the `.apk` file from the newest version.
 2. Open the file. If Android asks, allow your browser to install apps.
 3. Tap **Install**.
 

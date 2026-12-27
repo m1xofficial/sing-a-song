@@ -32,4 +32,4 @@ headphones before sharing a new version:
 ## Publish it
 
 On GitHub, open **Releases**, draft a new release with a tag such as `v0.9`, attach the signed `.apk`
-and publish it. The README links to the latest release.
+and publish it. The README links to the releases page.
