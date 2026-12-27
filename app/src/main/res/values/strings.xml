@@ -7,6 +7,7 @@
 
     <string name="setup_title">Choose your device</string>
     <string name="setup_hint">Pick a Bluetooth speaker, headphones or car stereo to tune.</string>
+    <string name="connected_now">Connected now</string>
     <string name="missing_device">Not in the list? Pair it with your phone first.</string>
     <string name="bluetooth_reason">Sing a song needs Bluetooth access to see your speakers and headphones, and to notice when they connect.</string>
     <string name="allow_bluetooth">Allow Bluetooth</string>
@@ -17,6 +18,8 @@
     <string name="open_bluetooth_settings">Open Bluetooth settings</string>
 
     <string name="status_not_connected">Connect your device to start tuning.</string>
+    <string name="new_device">%1$s is connected</string>
+    <string name="tune_it">Tune it</string>
     <string name="status_waiting">Connected. Now open your music app and play a song. If it was already open, close it completely and open it again. Some music apps can\'t be tuned.</string>
     <string name="status_elsewhere">Sound is going to another device, so tuning is paused.</string>
     <string name="status_active">Tuning %1$s</string>

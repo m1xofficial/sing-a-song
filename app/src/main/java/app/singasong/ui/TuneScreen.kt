@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.singasong.R
 import app.singasong.audio.TuningStatus
+import app.singasong.data.PairedDevice
 import app.singasong.data.Speaker
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.withBandAt
@@ -61,6 +62,8 @@ fun TuneScreen(
     onDelete: (String) -> Unit,
     onChangeSpeaker: () -> Unit,
     onRemoveSpeaker: () -> Unit,
+    newDevice: PairedDevice? = null,
+    onAddDevice: (PairedDevice) -> Unit = {},
 ) {
     val profile = speaker.activeProfile
     val tuning = profile.tuning
@@ -88,6 +91,12 @@ fun TuneScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Desk.Quiet,
             )
+            if (newDevice != null) {
+                Row(side.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.new_device, newDevice.name), Modifier.weight(1f))
+                    TextButton({ onAddDevice(newDevice) }) { Text(stringResource(R.string.tune_it)) }
+                }
+            }
             Row(
                 Modifier.padding(top = 12.dp, bottom = 20.dp).horizontalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),

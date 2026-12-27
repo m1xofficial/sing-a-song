@@ -5,6 +5,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
+data class PairedDevice(val name: String, val address: String)
+
 @Serializable
 data class Profile(val id: String, val name: String, val tuning: Tuning)
 

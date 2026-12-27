@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.singasong.data.PairedDevice
 import app.singasong.audio.TuningStatus
 import app.singasong.data.Profile
 import app.singasong.data.Speaker
@@ -44,6 +45,7 @@ class ScreenImagesTest {
 
     @Composable private fun Setup() = SetupScreen(
         Bluetooth.READY, listOf("Car", "JBL Xtreme 3", "Sony WH-1000XM5").map { PairedDevice(it, it) }, {}, {}, {},
+        connected = listOf(PairedDevice("Sony WH-1000XM5", "Sony WH-1000XM5")),
     )
 
     @Composable private fun Tune() = TuneScreen(
@@ -57,6 +59,13 @@ class ScreenImagesTest {
         ),
         TuningStatus.Active(setOf("Spotify")), {}, {}, {}, {}, {}, {},
     )
+
+    @Test fun newDevice() = draw("new-device", 1f) {
+        TuneScreen(
+            Speaker("JBL Xtreme 3", "a", listOf(Profile("1", "Everyday", Tuning())), "1"),
+            TuningStatus.SpeakerNotConnected, {}, {}, {}, {}, {}, {}, PairedDevice("Sony WH-1000XM5", "b"),
+        )
+    }
 
     @Test fun setup() = draw("setup", 1f) { Setup() }
     @Test fun setupLargeText() = draw("setup-large", 2f) { Setup() }

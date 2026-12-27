@@ -18,9 +18,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.singasong.speaker.BluetoothOutput
+import app.singasong.speaker.TuningService
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.curve
 import org.junit.Assert.assertEquals
@@ -32,6 +35,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private const val XTREME = "00:11:22:33:44:55"
+private const val SONY = "66:77:88:99:AA:BB"
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = TestApp::class)
@@ -122,6 +126,77 @@ class MainActivityTest {
             compose.onNodeWithText("Sony WH-1000XM5").performScrollTo().performClick()
         }
         assertEquals("Sony WH-1000XM5", app.store.data.value.speakers.single().name)
+    }
+
+    /** Pairs both devices with the phone and connects [connected]. */
+    private fun phoneWith(vararg connected: String) {
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        shadowOf(adapter).setBondedDevices(
+            mapOf(XTREME to "JBL Xtreme 3", SONY to "Sony WH-1000XM5").map { (address, name) ->
+                adapter.getRemoteDevice(address).also { shadowOf(it).setName(name) }
+            }.toSet(),
+        )
+        app.outputs = connected.map { BluetoothOutput("XX:XX:XX:XX:" + it.takeLast(5), "") }
+    }
+
+    private fun startedFor() =
+        shadowOf(app).nextStartedService?.getStringExtra(TuningService.EXTRA_ADDRESS)
+
+    @Test fun opensOnTheSavedDeviceThatIsConnected() {
+        phoneWith(SONY)
+        app.store.addSpeaker("Sony WH-1000XM5", SONY)
+        app.store.addSpeaker("JBL Xtreme 3", XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Sony WH-1000XM5").assertIsDisplayed()
+            assertEquals(SONY, startedFor())
+        }
+    }
+
+    @Test fun checksAgainWhenTheOwnerComesBack() {
+        phoneWith()
+        app.store.addSpeaker("Sony WH-1000XM5", SONY)
+        app.store.addSpeaker("JBL Xtreme 3", XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("JBL Xtreme 3").assertIsDisplayed()
+            assertEquals(null, startedFor())
+            it.moveToState(Lifecycle.State.CREATED)
+            phoneWith(SONY)
+            it.moveToState(Lifecycle.State.RESUMED)
+            compose.onNodeWithText("Sony WH-1000XM5").assertIsDisplayed()
+        }
+    }
+
+    @Test fun staysOnTheChosenDeviceWhenTheScreenTurns() {
+        phoneWith(SONY)
+        app.store.addSpeaker("Sony WH-1000XM5", SONY)
+        app.store.addSpeaker("JBL Xtreme 3", XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            app.store.selectSpeaker(XTREME)
+            it.recreate()
+            compose.onNodeWithText("JBL Xtreme 3").assertIsDisplayed()
+        }
+    }
+
+    @Test fun offersANewDeviceThatIsConnected() {
+        phoneWith(SONY)
+        app.store.addSpeaker("JBL Xtreme 3", XTREME)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Sony WH-1000XM5 is connected").assertIsDisplayed()
+            assertEquals(1, app.store.data.value.speakers.size)
+            compose.onNodeWithText("Tune it").performClick()
+            compose.onNodeWithText("Sony WH-1000XM5").assertIsDisplayed()
+            compose.onNodeWithText("Tune it").assertDoesNotExist()
+            assertEquals(SONY, startedFor())
+        }
+    }
+
+    @Test fun firstLaunchShowsWhatIsConnected() {
+        phoneWith(SONY)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Connected now", substring = true).assertExists()
+        }
     }
 
     private fun bluetoothClass(type: Int): BluetoothClass =

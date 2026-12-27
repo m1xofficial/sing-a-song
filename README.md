@@ -9,6 +9,7 @@ or endorsed by any audio brand.
 - Ten-band equalizer, plus Bass, Vocals and Treble sliders
 - Several sound profiles for each device
 - Applies the active profile when your device connects
+- Checks what is connected each time you open it, and offers to tune new devices
 - Boosts up to 4 dB are really louder; beyond that the rest is turned down instead.
   A limiter holds back the loudest peaks to avoid distortion
 
