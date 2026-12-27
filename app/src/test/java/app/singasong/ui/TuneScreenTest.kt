@@ -7,8 +7,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -61,6 +64,11 @@ class TuneScreenTest {
         )
     }
 
+    private fun choose(item: String) {
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText(item).performClick()
+    }
+
     private fun setSlider(label: String, value: Float) =
         compose.onNodeWithContentDescription(label).performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
@@ -85,14 +93,14 @@ class TuneScreenTest {
 
     @Test fun bassSliderReportsChange() {
         show()
-        setSlider("Bass", 4.2f)
-        assertEquals(4f, tuning.tone.bass, 0.001f)
+        setSlider("Bass", 4.23f)
+        assertEquals(4.2f, tuning.tone.bass, 0.001f)
     }
 
-    @Test fun bandReportsChangeInHalfSteps() {
+    @Test fun bandReportsChangeInTenths() {
         show()
-        setSlider("62 hertz", -3.4f)
-        assertEquals(-3.5f, tuning.bands[1], 0.001f)
+        setSlider("62 hertz", -3.44f)
+        assertEquals(-3.4f, tuning.bands[1], 0.001f)
         assertEquals(0f, tuning.bands[0], 0.001f)
     }
 
@@ -106,7 +114,7 @@ class TuneScreenTest {
         compose.waitForIdle()
         assertEquals(5.5f, barAt("2000 hertz"), 0.001f)
         assertEquals(1.6f, barAt("1000 hertz"), 0.001f)
-        compose.onNodeWithText("2000 Hz at +5.5 dB").assertExists()
+        compose.onNode(hasText("2000 Hz") and hasText("+5.5 dB")).assertExists()
     }
 
     @Test fun barGoesWhereItIsPutWhateverTheVocals() {
@@ -118,14 +126,15 @@ class TuneScreenTest {
         assertEquals(8f, tuning.tone.vocals, 0.001f)
         setSlider("1000 hertz", 0f)
         compose.waitForIdle()
-        compose.onNodeWithText("1000 Hz at 0 dB").assertExists()
+        compose.onNode(hasText("1000 Hz") and hasText("0 dB")).assertExists()
     }
 
     @Test fun draggingABandUpBoostsIt() {
         show()
-        compose.onNodeWithContentDescription("1000 hertz").performScrollTo().performTouchInput {
-            swipe(center, topCenter)
-        }
+        val fader = compose.onNodeWithContentDescription("1000 hertz").performScrollTo()
+        // At 0 dB the handle is halfway up the whole fader, part of which is below this small screen.
+        val handle = fader.fetchSemanticsNode().size.height / 2f
+        fader.performTouchInput { swipe(Offset(centerX, handle), topCenter) }
         compose.waitForIdle()
         assertTrue("was ${tuning.bands[5]}", tuning.bands[5] > 3f)
     }
@@ -139,6 +148,16 @@ class TuneScreenTest {
         assertEquals(0f, tuning.bands[5], 0.001f)
     }
 
+    @Test fun controlsStartAndEndAProfileChangeInTheRightPlace() {
+        show()
+        compose.onNodeWithText("Everyday").assertIsSelected()
+        compose.onNodeWithText("Outdoors").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Outdoors").assertIsSelected()
+        assertEquals(3f, barAt("Bass"), 0.001f)
+        assertEquals(3f, barAt("31 hertz"), 0.001f)
+    }
+
     @Test fun choosingAProfileActivatesIt() {
         show()
         compose.onNodeWithText("Outdoors").performClick()
@@ -147,7 +166,7 @@ class TuneScreenTest {
 
     @Test fun addingAProfileNeedsAName() {
         show()
-        compose.onNodeWithText("New profile").performScrollTo().performClick()
+        compose.onNodeWithText("New").performClick()
         compose.onNodeWithText("Create").assertIsNotEnabled()
         compose.onNodeWithText("Name").performTextInput(" Party ")
         compose.onNodeWithText("Create").performClick()
@@ -156,7 +175,7 @@ class TuneScreenTest {
 
     @Test fun deletingAsksFirst() {
         show()
-        compose.onNodeWithText("Delete profile").performScrollTo().performClick()
+        choose("Delete profile")
         assertEquals(null, deleted)
         compose.onNodeWithText("Delete Everyday").performClick()
         assertEquals("1", deleted)
@@ -164,7 +183,7 @@ class TuneScreenTest {
 
     @Test fun removingASpeakerAsksFirst() {
         show()
-        compose.onNodeWithText("Remove speaker").performScrollTo().performClick()
+        choose("Remove speaker")
         assertEquals(0, removed)
         compose.onNodeWithText("Remove JBL Xtreme 3").performClick()
         assertEquals(1, removed)
@@ -173,13 +192,15 @@ class TuneScreenTest {
     @Test fun lastProfileHidesDelete() {
         speaker = speaker.copy(profiles = listOf(everyday))
         show()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Reset to flat").assertIsDisplayed()
         compose.onAllNodesWithText("Delete profile").assertCountEquals(0)
     }
 
     @Test fun resetMakesTheProfileFlat() {
         speaker = speaker.copy(activeId = "2")
         show()
-        compose.onNodeWithText("Reset to flat").performScrollTo().performClick()
+        choose("Reset to flat")
         assertEquals(Tuning(), tuning)
     }
 

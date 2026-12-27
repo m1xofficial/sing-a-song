@@ -23,14 +23,15 @@
     <string name="status_active">Tuning %1$s</string>
     <string name="status_blocked">Can\'t tune %1$s. Another equalizer or this phone may be blocking it.</string>
 
-    <string name="equalizer_hint">Drag a white bar up or down</string>
-    <string name="band_reading">%1$d Hz at %2$s</string>
+    <string name="equalizer_hint">Drag a fader up or down</string>
+    <string name="band_name">%1$d Hz</string>
     <string name="band_label">%1$d hertz</string>
     <string name="bass">Bass</string>
     <string name="vocals">Vocals</string>
     <string name="treble">Treble</string>
 
-    <string name="new_profile">New profile</string>
+    <string name="new_short">New</string>
+    <string name="more">More options</string>
     <string name="new_profile_title">New profile</string>
     <string name="new_profile_body">It starts as a copy of the sound you have now.</string>
     <string name="name">Name</string>

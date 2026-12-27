@@ -1,42 +1,53 @@
 package app.singasong.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.singasong.R
 import app.singasong.audio.TuningStatus
 import app.singasong.data.Speaker
-import app.singasong.tuning.MAX_GAIN_DB
 import app.singasong.tuning.Tuning
 import app.singasong.tuning.withBandAt
 
@@ -61,32 +72,38 @@ fun TuneScreen(
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical = 24.dp)) {
             val side = Modifier.padding(horizontal = 24.dp)
-            Text(speaker.product.label, side, style = MaterialTheme.typography.headlineLarge)
+            Row(side.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(speaker.product.label, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                MoreMenu(
+                    canDelete = speaker.profiles.size > 1,
+                    onReset = { onTuning { Tuning() } },
+                    onDelete = { deleting = true },
+                    onChangeSpeaker = onChangeSpeaker,
+                    onRemoveSpeaker = { removing = true },
+                )
+            }
             Text(
                 statusCopy(status),
-                side.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                side.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Desk.Quiet,
             )
             Row(
-                Modifier.padding(vertical = 12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(top = 12.dp, bottom = 20.dp).horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                speaker.profiles.forEach {
-                    FilterChip(
-                        selected = it.id == profile.id,
-                        onClick = { onActivate(it.id) },
-                        label = { Text(it.name, style = MaterialTheme.typography.labelLarge) },
-                    )
-                }
+                speaker.profiles.forEach { ProfileTab(it.name, selected = it.id == profile.id) { onActivate(it.id) } }
+                TabText(stringResource(R.string.new_short), Desk.Quiet, Modifier.clickable(role = Role.Button) { naming = true })
             }
             Equalizer(
                 tuning,
                 onBand = { band, gain ->
                     onTuning { it.withBandAt(band, gain) }
                 },
+                side,
             )
-            Column(side.padding(top = 20.dp)) {
+            Column(side.padding(top = 28.dp)) {
                 ToneSlider(R.string.bass, tone.bass) { db ->
                     onTuning { it.copy(tone = it.tone.copy(bass = db)) }
                 }
@@ -96,17 +113,6 @@ fun TuneScreen(
                 ToneSlider(R.string.treble, tone.treble) { db ->
                     onTuning { it.copy(tone = it.tone.copy(treble = db)) }
                 }
-            }
-            FlowRow(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                TextButton({ naming = true }) { Text(stringResource(R.string.new_profile)) }
-                TextButton({ onTuning { Tuning() } }, enabled = tuning != Tuning()) {
-                    Text(stringResource(R.string.reset))
-                }
-                if (speaker.profiles.size > 1) {
-                    TextButton({ deleting = true }) { Text(stringResource(R.string.delete_profile)) }
-                }
-                TextButton(onChangeSpeaker) { Text(stringResource(R.string.change_speaker)) }
-                TextButton({ removing = true }) { Text(stringResource(R.string.remove_speaker)) }
             }
         }
     }
@@ -165,22 +171,60 @@ private fun statusCopy(status: TuningStatus): String = when (status) {
 }
 
 @Composable
-private fun ToneSlider(label: Int, value: Float, onValue: (Float) -> Unit) {
-    val name = stringResource(label)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(name, style = MaterialTheme.typography.titleMedium)
-        Text(formatDb(value), style = MaterialTheme.typography.bodyMedium)
-    }
-    Slider(
-        value,
-        onValueChange = { onValue(snapDb(it)) },
-        Modifier.semantics {
-            contentDescription = name
-            stateDescription = formatDb(value)
+private fun ProfileTab(name: String, selected: Boolean, onSelect: () -> Unit) = TabText(
+    name,
+    if (selected) Desk.White else Desk.Quiet,
+    Modifier.selectable(selected, role = Role.Tab, onClick = onSelect),
+    underlined = selected,
+)
+
+@Composable
+private fun TabText(text: String, color: Color, modifier: Modifier, underlined: Boolean = false) = Box(
+    modifier.heightIn(min = 48.dp).widthIn(min = 32.dp),
+    contentAlignment = Alignment.Center,
+) {
+    Text(
+        text,
+        Modifier.drawBehind {
+            val y = size.height + 6.dp.toPx()
+            if (underlined) drawLine(Desk.White, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
         },
-        colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-        valueRange = -MAX_GAIN_DB..MAX_GAIN_DB,
+        color = color,
+        style = MaterialTheme.typography.labelLarge,
     )
+}
+
+@Composable
+private fun MoreMenu(
+    canDelete: Boolean,
+    onReset: () -> Unit,
+    onDelete: () -> Unit,
+    onChangeSpeaker: () -> Unit,
+    onRemoveSpeaker: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.more)
+    Box(Modifier.offset(x = 14.dp)) { // lines the dots up with the edge of the page
+        IconButton({ open = true }, Modifier.semantics { contentDescription = label }) {
+            Canvas(Modifier.size(20.dp, 4.dp)) {
+                repeat(3) { drawCircle(Desk.White, 2.dp.toPx(), Offset((2 + it * 8).dp.toPx(), center.y)) }
+            }
+        }
+        DropdownMenu(open, { open = false }) {
+            @Composable
+            fun item(text: Int, action: () -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
+                onClick = {
+                    open = false
+                    action()
+                },
+            )
+            item(R.string.reset, onReset)
+            if (canDelete) item(R.string.delete_profile, onDelete)
+            item(R.string.change_speaker, onChangeSpeaker)
+            item(R.string.remove_speaker, onRemoveSpeaker)
+        }
+    }
 }
 
 @Composable

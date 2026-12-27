@@ -29,10 +29,10 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenImagesTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun draw(name: String, dark: Boolean, fontScale: Float, content: @Composable () -> Unit) {
+    private fun draw(name: String, fontScale: Float, content: @Composable () -> Unit) {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                SingTheme(dark, content)
+                SingTheme(content)
             }
         }
         compose.waitForIdle()
@@ -59,9 +59,8 @@ class ScreenImagesTest {
         TuningStatus.Active(setOf("Spotify")), {}, {}, {}, {}, {}, {},
     )
 
-    @Test fun setupLight() = draw("setup-light", false, 1f) { Setup() }
-    @Test fun setupDarkLargeText() = draw("setup-dark-large", true, 2f) { Setup() }
-    @Test fun tuneLight() = draw("tune-light", false, 1f) { Tune() }
-    @Test fun tuneDark() = draw("tune-dark", true, 1f) { Tune() }
-    @Test fun tuneLightLargeText() = draw("tune-light-large", false, 2f) { Tune() }
+    @Test fun setup() = draw("setup", 1f) { Setup() }
+    @Test fun setupLargeText() = draw("setup-large", 2f) { Setup() }
+    @Test fun tune() = draw("tune", 1f) { Tune() }
+    @Test fun tuneLargeText() = draw("tune-large", 2f) { Tune() }
 }
